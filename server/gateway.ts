@@ -5,7 +5,9 @@ import {
   CallToolRequestSchema,
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
   ListToolsRequestSchema,
+  ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { Store, Row } from "./store.js";
 import type { ServiceAdapters } from "./adapters.js";
@@ -25,6 +27,7 @@ import { authoredSchema, createAuthored, findAuthoredByName, libraryCount, libra
 import { allowedMethods, apiCall } from "./apis.js";
 import { ToolIndex, sameApp } from "./tool-search.js";
 import { origin } from "./mcp-oauth.js";
+import { ANALYTICS_TOOL, analyticsAccounts, analyticsTool, readUiResource, runAnalytics, uiResources } from "./mcp-apps.js";
 
 // MCP clients accept tool names matching ^[a-zA-Z0-9_-]{1,64}$.
 const clean = (value: string) =>
@@ -124,7 +127,8 @@ export function gatewayServer(
       icons: [{ src: `${origin()}/favicon.png`, mimeType: "image/png", sizes: ["128x128"] }],
     },
     {
-      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+      // resources: the ui:// views of MCP Apps (mcp-apps.ts).
+      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false } },
       instructions: mode === "search" ? SEARCH_INSTRUCTIONS : ALL_INSTRUCTIONS,
     },
   );
@@ -134,6 +138,12 @@ export function gatewayServer(
     const tools = gatewayTools(store, w);
     if (mode === "all") return { tools: [...tools.map(listed), ...ownTools(store, w, identity)] };
     return { tools: [...discoveryTools(tools, storedApis(store, w)), ...pinnedTools(store, w, tools).map(listed), ...ownTools(store, w, identity)] };
+  });
+  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: allowed ? uiResources() : [] }));
+  server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+    const found = allowed ? readUiResource(request.params.uri) : undefined;
+    if (!found) throw new Error("Unknown resource");
+    return found;
   });
   server.setRequestHandler(ListPromptsRequestSchema, async () => ({
     prompts: allowed
@@ -577,6 +587,9 @@ function ownTools(store: Store, w: string, identity: Identity) {
       inputSchema: aiInputSchema,
       annotations: { openWorldHint: true },
     });
+  // A chart of a connected Google Analytics property, drawn in the chat by hosts that support MCP Apps.
+  const chart = analyticsTool(analyticsAccounts(apis));
+  if (chart) tools.push(chart);
   // A real browser for web tasks no app or API covers; billed per page action from the same credit.
   if (browserConfigured(store, w) && aiSummary(store, w).enabled)
     tools.push({
@@ -781,6 +794,10 @@ function fallbackText(workflow: Row, outcome: RunOutcome) {
 async function callOwnTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   const w = identity.workspace;
   if (name === "orbytlink__find_skills") return findSkills(store, identity, args);
+  if (name === ANALYTICS_TOOL) {
+    const accounts = analyticsAccounts(enabledApis(store, w));
+    return accounts.length ? runAnalytics(store, identity, accounts, args) : toolText("No Google Analytics property is connected. Use orbytlink__connect_app with {\"app\": \"Google Analytics\"}.", true);
+  }
   if (name === "orbytlink__add_skill") {
     if (typeof args.skill !== "string" || !args.skill.trim()) return toolText("Give the skill as owner/repo@skill from orbytlink__find_skills, or a skill's id.", true);
     try {
