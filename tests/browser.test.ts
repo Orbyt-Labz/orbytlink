@@ -90,7 +90,8 @@ it("asks only questions the page can answer, and accepts only options it offered
 
 it("drives the page with decision models only, charging their tokens plus a fee per page action", async () => {
   await expect(browse(store, identity, { url: PAGE, goal: "Find the Pro price", values: ["pro"] }, "agent")).rejects.toMatchObject({ status: 402 });
-  expect(calls).toHaveLength(0);
+  // Nothing goes out but checks of the provider's own balance.
+  expect(calls.filter((c) => !c.url.endsWith("/v1/credits"))).toHaveLength(0);
   grantCredits(store, identity.workspace, 1_000_000, "operator");
   const r = await browse(store, identity, { url: PAGE, goal: "Find the Pro price", values: ["pro"], maxSteps: 10 }, "agent");
   expect(r).toMatchObject({ status: "done", steps: 1, finalUrl: `${PAGE}search?q=pro`, models: ["Jev"] });
@@ -130,6 +131,11 @@ it("is offered only while the scraper runs and a decision model can be called", 
   delete process.env.AI_GATEWAY_API_KEY;
   expect((await api("/api/state")).data.workflowStepTools.map((t: any) => t.name)).not.toContain("orbytlink__browse");
   process.env.AI_GATEWAY_API_KEY = "vck_gateway_key_123456";
+  expect((await api("/api/state")).data.workflowStepTools.map((t: any) => t.name)).toContain("orbytlink__browse");
+  // The provider of every decision model is out of credit: nothing could decide, so no browser.
+  store.db.prepare("UPDATE catalog_sources SET balance_micro=0, balance_checked_at=? WHERE id='vercel'").run(new Date().toISOString());
+  expect((await api("/api/state")).data.browser.configured).toBe(false);
+  store.db.prepare("UPDATE catalog_sources SET balance_micro=NULL WHERE id='vercel'").run();
   delete process.env.SCRAPER_URL;
   expect((await api("/api/state")).data.browser.configured).toBe(false);
 });

@@ -8,6 +8,7 @@ import { addBalance, addMonth, aiSummary, creditLink, decide, usd, type Decision
 import { hostAllowed, isPublicAddress } from "./adapters.js";
 import { BROWSER_STEP, decisionModels, liveRoutes, priceOf } from "./catalog.js";
 import { recordCall } from "./ledger.js";
+import { plan } from "./routing.js";
 import { scraperConfigured } from "./scraper.js";
 import { hasDevices, pickDevice, sendCommand } from "./devices.js";
 
@@ -27,8 +28,10 @@ import { hasDevices, pickDevice, sendCommand } from "./devices.js";
 // orbytlink/browser-step) per page action. The step fee for every allowed step is held up front and
 // settled to the steps taken; both are written to the ledger.
 export const BROWSER_TOOL = "orbytlink__browse";
-// On when decision models exist and there is some browser to drive: the server's, or the workspace's own.
-export const browserConfigured = (store: Store, w?: string) => decisionModels(store).length > 0 && (scraperConfigured() || (!!w && hasDevices(store, w)));
+// On when a decision model can be called right now (a provider with its key set and credit left, see
+// routing.ts) and there is some browser to drive: the server's, or the workspace's own.
+export const browserConfigured = (store: Store, w?: string) =>
+  (scraperConfigured() || (!!w && hasDevices(store, w))) && decisionModels(store).some((m) => plan(store, m.id).ranked.length > 0);
 // A browser step's price and cost, per step, in micro-USD, from the catalog.
 const perStep = (store: Store) => Math.round((priceOf(store, BROWSER_STEP).input ?? 0) * 1_000_000);
 const stepCost = (store: Store) => {
