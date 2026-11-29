@@ -6,6 +6,7 @@ import type { Identity } from "./schema.js";
 import { callableRoutes, getItem, listOf, DECISION_LIST, MEDIA, mediaKindOf, mediaModels, priceOf, textModels, unitScale, type Item, type MediaKind } from "./catalog.js";
 import { AI_TOOL, aiSummary, callRoutes, costOf, decide, fail, generate, hold, routesFor, settle, usd, type LiveRoute, type Via } from "./ai.js";
 import { recordCall } from "./ledger.js";
+import { plan } from "./routing.js";
 import { isPublicAddress } from "./adapters.js";
 
 // Every model kind beyond chat, called the same way: the price from the catalog, credit held for the
@@ -202,12 +203,16 @@ function modelsFor(store: Store, task: AiTask): Item[] {
   if (task === "decide") return listOf(store, DECISION_LIST).map((id) => getItem(store, id)).filter((i): i is Item => !!i && i.kind === "decision" && callable(store, i.id));
   return mediaModels(store, KIND_OF[task]).map((m) => m.item);
 }
+// A model some provider can take right now: key set, credit left there, not resting (routing.ts).
+const readyNow = (store: Store, id: string) => plan(store, id).ranked.length > 0;
+// The default for a task: the operator's choice, then Gemini Flash Lite for text, then the cheapest,
+// each only if a provider can take it right now (so a provider out of credit doesn't block the task
+// while another model would work).
 export function defaultModel(store: Store, task: AiTask): string | undefined {
-  const chosen = listOf(store, `ai-default-${task}`).find((id) => modelsFor(store, task).some((m) => m.id === id));
-  if (chosen) return chosen;
   const all = modelsFor(store, task);
-  if (task === "text" && all.some((m) => m.id === TEXT_DEFAULT)) return TEXT_DEFAULT;
-  return all[0]?.id;
+  const ids = new Set(all.map((m) => m.id));
+  const order = [...listOf(store, `ai-default-${task}`).filter((id) => ids.has(id)), ...(task === "text" && ids.has(TEXT_DEFAULT) ? [TEXT_DEFAULT] : []), ...all.map((m) => m.id)];
+  return [...new Set(order)].find((id) => readyNow(store, id));
 }
 
 const TASK_HELP: Record<AiTask, string> = {
