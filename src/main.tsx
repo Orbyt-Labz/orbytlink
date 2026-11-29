@@ -60,6 +60,8 @@ import "./styles.css";
 // The operator's admin portal, loaded only when an operator opens /admin.
 const AdminApp = lazy(() => import("./admin-ui").then((m) => ({ default: m.AdminApp })));
 type Data = Record<string, any>;
+// #credit (linked from agents' "not enough credit" messages) is the AI credit tab of Settings.
+const pageOfHash = () => (location.hash === "#credit" ? "settings" : location.hash.slice(1) || "connections");
 const nav = [
   ["Connections", Link2],
   ["Catalog", LayoutGrid],
@@ -263,7 +265,7 @@ function Field({
 export function App() {
   const [state, setState] = useState<Data | null>(null),
     [auth, setAuth] = useState(false),
-    [page, setPage] = useState(location.hash.slice(1) || "connections"),
+    [page, setPage] = useState(pageOfHash()),
     [toast, setToast] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -296,7 +298,7 @@ export function App() {
     void refresh();
     const t = setInterval(() => void refresh(), 5000);
     const route = () => {
-      setPage(location.hash.slice(1) || "connections");
+      setPage(pageOfHash());
       setMobile(false);
       setSearch("");
     };
@@ -2287,7 +2289,7 @@ function ModelsView({ search, setSearch, segment, setSegment, onOpen }: any) {
                   <tr key={m.id}>
                     <td>
                       <button type="button" className="model-open" onClick={() => onOpen(m)} aria-label={`Open ${m.name}`}>{m.name}</button>
-                      <small><code>{m.id}</code>{m.decision ? " · decision model" : callable(m) ? "" : " · price list only"}</small>
+                      <small><code>{m.id}</code>{m.task ? ` · agents: task "${m.task}"` : m.decision ? " · decision model" : callable(m) ? "" : " · price list only"}</small>
                     </td>
                     <td className="muted">{m.category}</td>
                     <td className="muted">{m.context ? `${m.context.toLocaleString("en-US")} tokens` : "—"}</td>
@@ -2908,7 +2910,7 @@ function SettingsPage({ state: s, busy, canConfigure, appearance, copy, onDialog
     ["ai", "AI credit", Sparkles],
   ] as [string, string, any][];
   // Coming back from a payment (?pay_order=…, or ?cf_order=… from older orders) opens the AI credit tab, where the result is shown.
-  const [tab, setTab] = useState(() => (/[?&](pay_order|cf_order)=/.test(window.location.search) ? "ai" : "general"));
+  const [tab, setTab] = useState(() => (/[?&](pay_order|cf_order)=/.test(window.location.search) || location.hash === "#credit" ? "ai" : "general"));
   const active = tabs.some(([id]) => id === tab) ? tab : "general";
   const settings = s.settings[0];
   const [name, setName] = useState(settings.name);

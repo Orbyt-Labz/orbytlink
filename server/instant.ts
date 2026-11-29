@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Store, Row } from "./store.js";
 import type { Identity } from "./schema.js";
-import { addBalance, addMonth, aiSummary, usd } from "./ai.js";
+import { addBalance, addMonth, aiSummary, creditLink, usd } from "./ai.js";
 import { clean, safeFail as fail, scrub, slugify, type Route, type Upstream } from "./instant/upstream.js";
 import { sources } from "./instant/sources.js";
 import { recordCall } from "./ledger.js";
@@ -404,7 +404,7 @@ export async function callInstant(store: Store, identity: Identity, input: unkno
   const ceilingMicro = Math.floor(quote / (1 + instantMarkup() / 100));
   const s = aiSummary(store, w);
   if (!s.enabled) throw fail("An admin has turned paid tools off for this workspace.");
-  if (s.balance < quote) throw fail(`Not enough credit: this call costs $${usd(quote).toFixed(4)} and the balance is $${usd(s.balance).toFixed(2)}.`, 402);
+  if (s.balance < quote) throw fail(`Not enough credit: this call costs $${usd(quote).toFixed(4)} and the balance is $${usd(s.balance).toFixed(2)}. An admin can add credit at ${creditLink()}.`, 402);
   if (s.monthlyLimit !== null && s.monthSpent + quote > s.monthlyLimit) throw fail(`This call would pass the workspace's monthly limit of $${usd(s.monthlyLimit).toFixed(2)}.`, 402);
 
   // The routes worth trying: a configured source that isn't resting after failures, has the money

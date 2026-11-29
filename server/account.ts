@@ -112,6 +112,7 @@ if (command === "operator") {
 //   npm run account -- catalog remove <item>
 //   npm run account -- catalog price <item> markup <percent> | fixed <in usd> [out usd] | default
 //   npm run account -- catalog decision [id …]          the browser's decision models, in order
+//   npm run account -- catalog default <task> [id …]    the AI tool's default model for a task (none: automatic)
 //   npm run account -- catalog sync vercel [--kind decision|chat|all] [--dry-run]
 //                                                      add new models from AI Gateway's public list and
 //                                                      refresh their costs (default: decision models)
@@ -173,6 +174,9 @@ if (command === "catalog" || command === "report") {
     } else if (action === "price" && a && b) {
       catalog.setPrice(store, a, b === "default" ? "default" : b === "markup" ? { markup: Number(rest[0]) } : b === "fixed" ? { input: rest[0], output: rest[1] } : (() => { throw new Error("price <item> markup <percent> | fixed <in> [out] | default"); })());
       console.log(`${a} now sells at ${JSON.stringify(catalog.priceOf(store, a))}.`);
+    } else if (action === "default" && a) {
+      catalog.setTaskDefault(store, a, [b, ...rest].filter(Boolean));
+      console.log(`Default for ${a}: ${(await import("./ai-media.js")).defaultModel(store, a as any) ?? "none can be called"}${b ? "" : " (automatic)"}.`);
     } else if (action === "decision") {
       const ids = [a, b, ...rest].filter(Boolean);
       if (ids.length) catalog.setDecision(store, ids);
@@ -180,8 +184,8 @@ if (command === "catalog" || command === "report") {
       for (const id of catalog.listOf(store, catalog.DECISION_LIST)) console.log(`${id}${live.has(id) ? "" : "  (no live route: skipped)"}`);
     } else if (action === "sync" && a === "vercel") {
       const kind = flag("kind") || "decision";
-      const kinds = (kind === "all" ? ["decision", "chat"] : [kind]) as ("decision" | "chat")[];
-      if (!kinds.every((k) => k === "decision" || k === "chat")) throw new Error("--kind decision, chat or all");
+      const kinds = (kind === "all" ? ["decision", "chat", "media"] : [kind]) as ("decision" | "chat" | "media")[];
+      if (!kinds.every((k) => k === "decision" || k === "chat" || k === "media")) throw new Error("--kind decision, chat, media or all");
       const out = await (await import("./provider-sync.js")).syncVercelLive(store, kinds, !!flags["dry-run"]);
       console.log(out.lines.join("\n"));
     } else if (action === "plan" && a) {

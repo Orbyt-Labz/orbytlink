@@ -28,6 +28,8 @@ import { SEED_VERSION, seedModels } from "./model-seed.js";
 // the database changes (including writes from `npm run account -- catalog …` in another process), so
 // a lookup costs microseconds. Workspaces see item names and prices only, never sources, endpoints,
 // key names or costs.
+// How a route is called. Besides chat and decisions, each kind of media model has its own request.
+export const PROTOCOLS = ["openai-chat", "openai-decisions", "internal", "openai-embeddings", "openai-images", "vercel-speech", "vercel-transcription", "cohere-rerank"] as const;
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS catalog_items (
   id         TEXT PRIMARY KEY,
@@ -48,7 +50,7 @@ CREATE TABLE IF NOT EXISTS catalog_routes (
   id         INTEGER PRIMARY KEY,
   item_id    TEXT NOT NULL REFERENCES catalog_items(id) ON DELETE CASCADE,
   source     TEXT NOT NULL,
-  protocol   TEXT NOT NULL CHECK (protocol IN ('openai-chat','openai-decisions','internal')),
+  protocol   TEXT NOT NULL CHECK (protocol IN (${PROTOCOLS.map((x) => `'${x}'`).join(",")})),
   endpoint   TEXT,
   ref        TEXT NOT NULL,
   key_env    TEXT,
@@ -113,7 +115,7 @@ CREATE INDEX IF NOT EXISTS usage_calls_at ON usage_calls(at);
 `;
 
 export type Kind = "chat" | "decision" | "listed" | "service";
-export type Protocol = "openai-chat" | "openai-decisions" | "internal";
+export type Protocol = (typeof PROTOCOLS)[number];
 export type Item = { id: string; kind: Kind; name: string; provider: string; category: string; context: number | null; unit_in: string | null; unit_out: string | null; variable: number; info_url: string | null; listed: number; list_in: number | null; list_out: number | null; origin: "seed" | "operator"; updated_at: string };
 export type Route = { id: number; item_id: string; source: string; protocol: Protocol; endpoint: string | null; ref: string; key_env: string | null; auth_header: string | null; cost_in: number | null; cost_out: number | null; priority: number; enabled: number; origin: "seed" | "operator"; updated_at: string };
 export type PriceRule = { item_id: string; markup_pct: number | null; price_in: number | null; price_out: number | null; set_by: string; updated_at: string };
@@ -125,6 +127,11 @@ export const VERCEL = {
   source: "vercel",
   chat: "https://ai-gateway.vercel.sh/v1/chat/completions",
   decisions: "https://ai-gateway.vercel.sh/v1/decisions",
+  embeddings: "https://ai-gateway.vercel.sh/v1/embeddings",
+  images: "https://ai-gateway.vercel.sh/v1/images/generations",
+  speech: "https://ai-gateway.vercel.sh/v4/ai/speech-model",
+  transcription: "https://ai-gateway.vercel.sh/v4/ai/transcription-model",
+  rerank: "https://ai-gateway.vercel.sh/v2/rerank",
   keyEnv: "AI_GATEWAY_API_KEY",
   card: (id: string) => `https://vercel.com/ai-gateway/models/${id.split("/").pop()}`,
 };
@@ -148,6 +155,55 @@ export function dropSourceRoutes(store: Store, source: string) {
   changed(store);
   return Number(n);
 }
+// ── Media models ─────────────────────────────────────────────────────────────
+// Each kind of media model: its catalog category, how it's called, and the task agents name when
+// they call it through the one AI tool (orbytlink__ai_generate).
+export const MEDIA = {
+  embedding: { category: "Embeddings", protocol: "openai-embeddings", endpoint: VERCEL.embeddings, task: "embed" },
+  image: { category: "Image generation", protocol: "openai-images", endpoint: VERCEL.images, task: "image" },
+  speech: { category: "Speech generation", protocol: "vercel-speech", endpoint: VERCEL.speech, task: "speech" },
+  transcription: { category: "Transcription", protocol: "vercel-transcription", endpoint: VERCEL.transcription, task: "transcribe" },
+  reranking: { category: "Reranking", protocol: "cohere-rerank", endpoint: VERCEL.rerank, task: "rerank" },
+} as const satisfies Record<string, { category: string; protocol: Protocol; endpoint: string; task: string }>;
+export type MediaKind = keyof typeof MEDIA;
+// The units each kind is billed in, the only ones its tool knows how to count. A model priced any
+// other way (per second of output, per audio token with no counts returned) stays on the price list.
+const MEDIA_UNITS: Record<MediaKind, [string | null, string | null][]> = {
+  embedding: [["1M tokens", null]],
+  image: [[null, "image"], ["1M tokens", "1M tokens"]],
+  speech: [["1M characters", null]],
+  transcription: [["minute", null]],
+  reranking: [["1M tokens", null]],
+};
+export const mediaKindOf = (item: Pick<Item, "kind" | "category" | "unit_in" | "unit_out">): MediaKind | undefined => {
+  if (item.kind !== "listed") return undefined;
+  const k = (Object.keys(MEDIA) as MediaKind[]).find((x) => MEDIA[x].category === item.category);
+  return k && MEDIA_UNITS[k].some(([i, o]) => i === item.unit_in && o === item.unit_out) ? k : undefined;
+};
+// USD per unit → micro-USD per counted unit: a "1M …" price is already micro-USD per token or
+// character; a price per image or minute is multiplied out.
+export const unitScale = (unit: string | null) => (unit && /^1M\b/.test(unit) ? 1 : 1_000_000);
+// The AI tool task that calls this model, when it can be called now.
+export function mediaTask(store: Store, item: Item) {
+  if (item.kind === "decision") return callableRoutes(store, item.id).length ? "decide" : undefined;
+  const k = mediaKindOf(item);
+  return k && callableRoutes(store, item.id).some((r) => r.protocol === MEDIA[k].protocol) ? MEDIA[k].task : undefined;
+}
+// The models of one kind that can be called now, cheapest first.
+export function mediaModels(store: Store, kind: MediaKind) {
+  return [...catalog(store).items.values()]
+    .filter((i) => i.listed && mediaKindOf(i) === kind && callableRoutes(store, i.id).some((r) => r.protocol === MEDIA[kind].protocol))
+    .map((i) => ({ item: i, price: priceOf(store, i.id) }))
+    .sort((a, b) => (a.price.input ?? a.price.output ?? 0) - (b.price.input ?? b.price.output ?? 0) || a.item.id.localeCompare(b.item.id));
+}
+
+// The text models that can be called now, cheapest output first.
+export function textModels(store: Store) {
+  return [...catalog(store).items.values()]
+    .filter((i) => i.listed && i.kind === "chat" && i.unit_in === "1M tokens" && i.unit_out === "1M tokens" && callableRoutes(store, i.id).length > 0)
+    .sort((a, b) => (priceOf(store, a.id).output ?? 0) - (priceOf(store, b.id).output ?? 0) || a.id.localeCompare(b.id));
+}
+
 export const BROWSER_STEP = "orbytlink/browser-step";
 // Calls through a workspace's own connections. Free ($0) until the operator prices them.
 export const MCP_CALL = "orbytlink/mcp-call";
@@ -234,6 +290,22 @@ function migrate(store: Store) {
   if (!has("catalog_items", "list_in")) store.db.exec("ALTER TABLE catalog_items ADD COLUMN list_in REAL; ALTER TABLE catalog_items ADD COLUMN list_out REAL;");
   if (!has("catalog_routes", "auth_header")) store.db.exec("ALTER TABLE catalog_routes ADD COLUMN auth_header TEXT;");
   if (!has("usage_calls", "latency_ms")) store.db.exec("ALTER TABLE usage_calls ADD COLUMN latency_ms INTEGER;");
+  // The protocol list grew (media models). SQLite can't change a CHECK, so the table is rebuilt once.
+  const routesSql = (store.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='catalog_routes'").get() as { sql: string } | undefined)?.sql || "";
+  if (!PROTOCOLS.every((x) => routesSql.includes(`'${x}'`))) {
+    const create = SCHEMA.slice(SCHEMA.indexOf("CREATE TABLE IF NOT EXISTS catalog_routes"), SCHEMA.indexOf("CREATE INDEX IF NOT EXISTS catalog_routes_item"))
+      .replace("CREATE TABLE IF NOT EXISTS catalog_routes", "CREATE TABLE catalog_routes_new")
+      .replace("updated_at TEXT NOT NULL,\n  UNIQUE", "updated_at TEXT NOT NULL,\n  auth_header TEXT,\n  UNIQUE");
+    const cols = "id,item_id,source,protocol,endpoint,ref,key_env,cost_in,cost_out,priority,enabled,origin,updated_at,auth_header";
+    store.db.exec("PRAGMA foreign_keys = OFF;");
+    try {
+      store.transaction(() => {
+        store.db.exec(`${create} INSERT INTO catalog_routes_new(${cols}) SELECT ${cols} FROM catalog_routes; DROP TABLE catalog_routes; ALTER TABLE catalog_routes_new RENAME TO catalog_routes; CREATE INDEX IF NOT EXISTS catalog_routes_item ON catalog_routes(item_id);`);
+      });
+    } finally {
+      store.db.exec("PRAGMA foreign_keys = ON;");
+    }
+  }
   store.db.exec("CREATE INDEX IF NOT EXISTS usage_calls_route ON usage_calls(item_id, source, id)");
   // The providers the catalog ships with, and how their balance is known. Never overwrites a row.
   const at = now();
@@ -404,6 +476,8 @@ export function publicModels(store: Store) {
         ...(i.variable ? { from: true } : {}),
         callable: i.kind === "chat" && i.unit_in === "1M tokens" && i.unit_out === "1M tokens",
         ...(i.kind === "decision" ? { decision: true } : {}),
+        // Media and decision models: the task agents give the AI tool to call them (ai-media.ts).
+        ...(mediaTask(store, i) ? { task: mediaTask(store, i) } : {}),
       };
     });
 }
@@ -518,6 +592,15 @@ function writeList(store: Store, list: string, ids: string[]) {
   const put = store.db.prepare("INSERT INTO catalog_lists(list,position,item_id) VALUES(?,?,?)");
   ids.forEach((id, n) => put.run(list, n, id));
 }
+// The default model of an AI tool task (ai-media.ts), in order of preference; no ids clears it.
+export function setTaskDefault(store: Store, task: string, ids: string[]) {
+  ensureCatalog(store);
+  if (!/^(text|image|speech|transcribe|embed|rerank|decide)$/.test(task)) throw new Error("task: text, image, speech, transcribe, embed, rerank or decide");
+  const missing = ids.filter((id) => !itemRow(store, id));
+  if (missing.length) throw new Error(`No such model: ${missing.join(", ")}`);
+  atomic(store, () => writeList(store, `ai-default-${task}`, [...new Set(ids)]));
+  changed(store);
+}
 export function setDecision(store: Store, ids: string[]) {
   ensureCatalog(store);
   const bad = ids.filter((id) => itemRow(store, id)?.kind !== "decision");
@@ -577,8 +660,17 @@ export function importCatalog(store: Store, data: { items?: any[]; lists?: Recor
 // doesn't have yet and refreshes names and costs of the ones the seed or a sync made. Rows an operator
 // changed stay as they are, and nothing is deleted: a model Vercel stops listing is reported, not removed.
 export const VERCEL_MODELS_URL = "https://ai-gateway.vercel.sh/v1/models";
-type VercelModel = { id: string; name?: string; owned_by?: string; type?: string; context_window?: number; pricing?: { input?: string; output?: string } };
-export function syncVercel(store: Store, models: VercelModel[], kinds: ("decision" | "chat")[] = ["decision"], dryRun = false) {
+type VercelModel = { id: string; name?: string; owned_by?: string; type?: string; context_window?: number; pricing?: Record<string, unknown> & { input?: string; output?: string } };
+export type SyncKind = "decision" | "chat" | "media";
+type SyncOut = { added: string[]; costChanged: string[]; unchanged: number; operatorKept: string[]; notListed: string[] };
+export function syncVercel(store: Store, models: VercelModel[], kinds: SyncKind[] = ["decision"], dryRun = false): SyncOut {
+  if (kinds.includes("media")) {
+    const media = syncVercelMedia(store, models, dryRun);
+    const rest = kinds.filter((k): k is "decision" | "chat" => k !== "media");
+    if (!rest.length) return media;
+    const other: SyncOut = syncVercel(store, models, rest, dryRun);
+    return { added: [...media.added, ...other.added], costChanged: [...media.costChanged, ...other.costChanged], unchanged: media.unchanged + other.unchanged, operatorKept: [...media.operatorKept, ...other.operatorKept], notListed: [...media.notListed, ...other.notListed] };
+  }
   ensureCatalog(store);
   const perMillion = (v?: string) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 1e6 * 1e9) / 1e9);
   const wanted = models
@@ -617,6 +709,68 @@ export function syncVercel(store: Store, models: VercelModel[], kinds: ("decisio
     for (const r of store.db.prepare("SELECT r.item_id FROM catalog_routes r JOIN catalog_items i ON i.id=r.item_id WHERE r.source='vercel' AND i.kind IN (" + kinds.map(() => "?").join(",") + ")").all(...kinds) as { item_id: string }[])
       if (!listed.has(r.item_id)) out.notListed.push(r.item_id);
     if (!dryRun) setMeta(store, "vercel_synced_at", at);
+  };
+  if (dryRun) run();
+  else atomic(store, run);
+  if (!dryRun) changed(store);
+  return out;
+}
+
+// Media models from the same list: each gets the unit it's billed in, its list price and a route to
+// its own endpoint. One Vercel doesn't price in a unit its tool can count is left as it was (on the
+// price list, not callable).
+const VERCEL_MEDIA_TYPE: Record<string, MediaKind> = { embedding: "embedding", image: "image", speech: "speech", transcription: "transcription", reranking: "reranking" };
+function mediaPrice(kind: MediaKind, p: Record<string, unknown>): { unit_in: string | null; unit_out: string | null; list_in: number | null; list_out: number | null } | undefined {
+  const usd = (v: unknown) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  const million = (v: unknown) => (usd(v) === null ? null : Math.round(usd(v)! * 1e6 * 1e9) / 1e9);
+  if (kind === "embedding" || kind === "reranking") return million(p.input) === null ? undefined : { unit_in: "1M tokens", unit_out: null, list_in: million(p.input), list_out: null };
+  if (kind === "image") {
+    if (usd(p.image) !== null) return { unit_in: null, unit_out: "image", list_in: null, list_out: usd(p.image) };
+    if (million(p.input) !== null && million(p.output) !== null) return { unit_in: "1M tokens", unit_out: "1M tokens", list_in: million(p.input), list_out: million(p.output) };
+    return undefined;
+  }
+  if (kind === "speech") return million(p.speech_input_character_cost) === null ? undefined : { unit_in: "1M characters", unit_out: null, list_in: million(p.speech_input_character_cost), list_out: null };
+  const perSecond = usd(p.transcription_duration_cost_per_second);
+  return perSecond === null ? undefined : { unit_in: "minute", unit_out: null, list_in: Math.round(perSecond * 60 * 1e9) / 1e9, list_out: null };
+}
+function syncVercelMedia(store: Store, models: VercelModel[], dryRun: boolean): SyncOut {
+  ensureCatalog(store);
+  const out = { added: [] as string[], costChanged: [] as string[], unchanged: 0, operatorKept: [] as string[], notListed: [] as string[] };
+  const at = now();
+  const run = () => {
+    for (const m of models) {
+      const kind = VERCEL_MEDIA_TYPE[String(m.type)];
+      if (!kind || !/^[a-z0-9][a-z0-9._:/-]{0,119}$/i.test(m.id)) continue;
+      const price = mediaPrice(kind, m.pricing || {});
+      if (!price) {
+        out.notListed.push(`${m.id} (priced in a unit OrbytLink can't count)`);
+        continue;
+      }
+      const item = itemRow(store, m.id);
+      const route = store.db.prepare("SELECT * FROM catalog_routes WHERE item_id=? AND source=?").get(m.id, VERCEL.source) as Route | undefined;
+      if (item?.origin === "operator" || route?.origin === "operator") {
+        out.operatorKept.push(m.id);
+        continue;
+      }
+      if (!item) out.added.push(m.id);
+      else if (route?.protocol !== MEDIA[kind].protocol || route?.cost_in !== price.list_in || route?.cost_out !== price.list_out || item.unit_in !== price.unit_in || item.unit_out !== price.unit_out)
+        out.costChanged.push(`${m.id}: ${item.unit_in ?? "-"}/${item.unit_out ?? "-"} → ${price.unit_in ?? "-"} ${price.list_in ?? ""} / ${price.unit_out ?? "-"} ${price.list_out ?? ""}`);
+      else out.unchanged++;
+      if (dryRun) continue;
+      store.db
+        .prepare(
+          `INSERT INTO catalog_items(id,kind,name,provider,category,context,unit_in,unit_out,variable,info_url,listed,list_in,list_out,origin,updated_at) VALUES(?,'listed',?,?,?,?,?,?,0,?,1,?,?,'seed',?)
+           ON CONFLICT(id) DO UPDATE SET kind='listed',name=excluded.name,category=excluded.category,unit_in=excluded.unit_in,unit_out=excluded.unit_out,variable=0,info_url=excluded.info_url,list_in=excluded.list_in,list_out=excluded.list_out,updated_at=excluded.updated_at`,
+        )
+        .run(m.id, m.name || m.id, m.owned_by || m.id.split("/")[0], MEDIA[kind].category, m.context_window || null, price.unit_in, price.unit_out, VERCEL.card(m.id), price.list_in, price.list_out, at);
+      store.db
+        .prepare(
+          `INSERT INTO catalog_routes(item_id,source,protocol,endpoint,ref,key_env,cost_in,cost_out,origin,updated_at) VALUES(?,?,?,?,?,?,?,?,'seed',?)
+           ON CONFLICT(item_id,source) DO UPDATE SET protocol=excluded.protocol,endpoint=excluded.endpoint,ref=excluded.ref,key_env=excluded.key_env,cost_in=excluded.cost_in,cost_out=excluded.cost_out,updated_at=excluded.updated_at`,
+        )
+        .run(m.id, VERCEL.source, MEDIA[kind].protocol, MEDIA[kind].endpoint, m.id, VERCEL.keyEnv, price.list_in, price.list_out, at);
+    }
+    if (!dryRun) setMeta(store, "vercel_media_synced_at", at);
   };
   if (dryRun) run();
   else atomic(store, run);

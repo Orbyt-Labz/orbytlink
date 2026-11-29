@@ -93,3 +93,20 @@ it("keeps the gateway's search list in step with the console catalog", async () 
   expect(connectIndex.filter((e) => e.kind === "api").map((e) => e.id)).toEqual(apiPresets.map((p) => p.id));
   expect(connectIndex.filter((e) => e.kind === "soon").map((e) => e.id)).toEqual(moreApps.map((a) => a.id));
 });
+
+it("points agents at OrbytLink's own no-account tools when nothing connected covers a job", async () => {
+  Object.assign(process.env, { SCRAPER_URL: "https://scraper.example", SCRAPER_TOKEN: "t" });
+  try {
+    const client = await connect();
+    expect(client.getInstructions()).toMatch(/When no connected app covers a job, check OrbytLink's own tools before sending a connect link: orbytlink__scrape/);
+    const apollo = await ask(client, "apollo");
+    expect(apollo.orNow).toMatch(/orbytlink__scrape reads public pages/);
+    vi.mocked(services.test).mockResolvedValueOnce({ protocol: "mcp", tools: [{ name: "search", inputSchema: { type: "object" } }] });
+    const row = (await api("/api/connections", { name: "Notion", kind: "mcp", endpoint: "https://mcp.notion.com/mcp" })).data;
+    await api(`/api/connections/${row.id}/test`, {});
+    expect((await ask(await connect(), "notion")).orNow).toBeUndefined();
+  } finally {
+    delete process.env.SCRAPER_URL;
+    delete process.env.SCRAPER_TOKEN;
+  }
+});

@@ -4,7 +4,7 @@ import { lookup } from "node:dns/promises";
 import { z } from "zod";
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
-import { addBalance, addMonth, aiSummary, decide, usd, type DecisionAnswer, type DecisionQuestion } from "./ai.js";
+import { addBalance, addMonth, aiSummary, creditLink, decide, usd, type DecisionAnswer, type DecisionQuestion } from "./ai.js";
 import { hostAllowed, isPublicAddress } from "./adapters.js";
 import { BROWSER_STEP, decisionModels, liveRoutes, priceOf } from "./catalog.js";
 import { recordCall } from "./ledger.js";
@@ -256,7 +256,7 @@ export async function browse(store: Store, identity: Identity, input: unknown, v
   const reserve = (perAction: number) => {
     const held = req.maxSteps * perAction;
     const need = held + 3 * decisionEstimate(store);
-    if (s.balance < need) throw fail(`Not enough credit: this run needs at least $${usd(need).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}.`, 402);
+    if (s.balance < need) throw fail(`Not enough credit: this run needs at least $${usd(need).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}. An admin can add credit at ${creditLink()}.`, 402);
     if (s.monthlyLimit !== null && s.monthSpent + need > s.monthlyLimit) throw fail(`This run would pass the workspace's monthly limit of $${usd(s.monthlyLimit).toFixed(2)}.`, 402);
     return held;
   };

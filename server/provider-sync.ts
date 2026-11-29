@@ -1,11 +1,11 @@
 import type { Store } from "./store.js";
-import { dropSourceRoutes, getItem, GOOGLE, syncGoogle, syncVercel, VERCEL_MODELS_URL } from "./catalog.js";
+import { dropSourceRoutes, getItem, GOOGLE, syncGoogle, syncVercel, VERCEL_MODELS_URL, type SyncKind } from "./catalog.js";
 
 // Syncing providers' own model lists into the catalog. Used by the command line
 // (npm run account -- catalog sync …) and the admin portal, so both do exactly the same thing.
 // Each returns plain lines to show the operator.
 
-export async function syncVercelLive(store: Store, kinds: ("decision" | "chat")[], dryRun = false) {
+export async function syncVercelLive(store: Store, kinds: SyncKind[], dryRun = false) {
   const r = await fetch(VERCEL_MODELS_URL, { signal: AbortSignal.timeout(30_000) });
   if (!r.ok) throw new Error(`AI Gateway's model list answered HTTP ${r.status}`);
   const out = syncVercel(store, ((await r.json()) as any).data || [], kinds, dryRun);
@@ -14,7 +14,7 @@ export async function syncVercelLive(store: Store, kinds: ("decision" | "chat")[
     `Cost changed ${out.costChanged.length}:${out.costChanged.map((c) => `\n  ${c}`).join("") || " -"}`,
     `Unchanged ${out.unchanged}. Kept as the operator set them: ${out.operatorKept.join(", ") || "-"}`,
   ];
-  if (out.notListed.length) lines.push(`No longer listed by AI Gateway (left in place): ${out.notListed.join(", ")}`);
+  if (out.notListed.length) lines.push(`Left as they are (no longer listed by AI Gateway, or priced in a unit OrbytLink can't count): ${out.notListed.join(", ")}`);
   return { ...out, lines };
 }
 

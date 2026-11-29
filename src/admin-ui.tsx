@@ -575,7 +575,7 @@ function ProvidersPage({ subtitle, notify }: { subtitle: string; notify: (m: str
       <section className="panel">
         <div className="section-heading"><h2>Model lists</h2><span className="count">Adds new models and refreshes costs; your own changes stay</span></div>
         <div className="admin-rows">
-          {([["vercel-decision", "Vercel decision models", "The browser’s decision models (Jev, Decider, Gemini Decision…)."], ["vercel-chat", "Vercel chat models", "Every text model AI Gateway sells."], ["google", "Google AI Studio", "Tries each model with your Google keys and adds the ones that answer."]] as const).map(([target, label, hint]) => (
+          {([["vercel-decision", "Vercel decision models", "The browser’s decision models (Jev, Decider, Gemini Decision…)."], ["vercel-chat", "Vercel chat models", "Every text model AI Gateway sells."], ["vercel-media", "Vercel media models", "Embeddings, images, speech, transcription and reranking, with the units they're billed in."], ["google", "Google AI Studio", "Tries each model with your Google keys and adds the ones that answer."]] as const).map(([target, label, hint]) => (
             <div className="admin-row" key={target}>
               <div><strong>{label}</strong><small>{hint}</small></div>
               <button className="secondary compact" disabled={!!busy} onClick={() => run(target, async () => setLines((await api("/admin/sync", { target })).lines))}>{busy === target ? "Syncing…" : "Sync"}</button>

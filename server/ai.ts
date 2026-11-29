@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
-import { anyLive, catalogUpdatedAt, getItem, markupPercent, priceOf } from "./catalog.js";
+import { anyLive, catalogUpdatedAt, getItem, markupPercent, priceOf, type Protocol } from "./catalog.js";
 import { noteAnswered, noteRateLimited, plan, type Candidate } from "./routing.js";
 import { recordCall, reportedCost } from "./ledger.js";
 export { BAKED_MARKUP_PERCENT, markupPercent } from "./catalog.js";
@@ -19,6 +19,8 @@ export const aiConfigured = (store: Store) => anyLive(store, "chat");
 const month = (d = new Date()) => d.toISOString().slice(0, 7);
 const row = (store: Store, w: string, kind: string, id: string) => store.list(w, kind).find((r) => r.id === id);
 export const usd = (micro: number) => micro / 1_000_000;
+// Where an admin adds credit: Settings → AI credit in the console.
+export const creditLink = () => `${(process.env.APP_ORIGIN || "http://127.0.0.1:3100").replace(/\/+$/, "")}/#credit`;
 
 export function aiSummary(store: Store, w: string) {
   const settings: Record<string, any> = row(store, w, "ai_settings", "settings") || {};
@@ -85,27 +87,27 @@ export const aiInputSchema = {
   required: ["model"],
 };
 
-const fail = (message: string, status = 409) => Object.assign(new Error(message), { status, safe: true });
+export const fail = (message: string, status = 409) => Object.assign(new Error(message), { status, safe: true });
 export type AiResult = { text: string; model: string; inputTokens: number; outputTokens: number; costMicro: number };
-type Via = "agent" | "workflow" | "console" | "browser";
-type LiveRoute = Candidate;
+export type Via = "agent" | "workflow" | "console" | "browser";
+export type LiveRoute = Candidate;
 
 // Hold the most a call can cost, before any await, so concurrent calls can't spend credit twice.
-function hold(store: Store, w: string, micro: number) {
+export function hold(store: Store, w: string, micro: number) {
   const s = aiSummary(store, w);
   if (!s.enabled) throw fail("An admin has turned AI models off for this workspace.");
-  if (s.balance < micro) throw fail(`Not enough AI credit: this call can cost up to $${usd(micro).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}.`, 402);
+  if (s.balance < micro) throw fail(`Not enough AI credit: this call can cost up to $${usd(micro).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}. An admin can add credit at ${creditLink()}.`, 402);
   if (s.monthlyLimit !== null && s.monthSpent + micro > s.monthlyLimit) throw fail(`This call would pass the workspace's monthly AI limit of $${usd(s.monthlyLimit).toFixed(2)}.`, 402);
   addBalance(store, w, -micro);
   addMonth(store, w, micro);
 }
-function settle(store: Store, w: string, held: number, charged: number) {
+export function settle(store: Store, w: string, held: number, charged: number) {
   addBalance(store, w, held - charged);
   addMonth(store, w, charged - held);
 }
 // The providers for this call, in the order routing.ts ranks them (credit, then manual, cost, speed,
 // reliability). With none able to take it, the reasons go to the server log, not to the workspace.
-function routesFor(store: Store, itemId: string, name: string, protocol: "openai-chat" | "openai-decisions", call: { inTokens: number; outTokens: number }) {
+export function routesFor(store: Store, itemId: string, name: string, protocol: Protocol, call: { inTokens: number; outTokens: number }) {
   const p = plan(store, itemId, { protocol, call });
   if (!p.ranked.length) {
     if (p.excluded.length) console.warn(`[routing] ${itemId}: no provider can take it (${p.excluded.map((c) => `${c.source}: ${c.excluded}`).join("; ")})`);
@@ -116,7 +118,7 @@ function routesFor(store: Store, itemId: string, name: string, protocol: "openai
 // Each provider in turn; one that fails (down, overloaded, out of credit, or without that model) hands
 // over to the next. Returns the response, the provider that gave it, how long it took, and the failed
 // attempts (which go to the ledger, for reliability).
-async function callRoutes(routes: LiveRoute[], body: (ref: string) => unknown, timeout: number) {
+export async function callRoutes(routes: LiveRoute[], body: (ref: string) => unknown, timeout: number, headers: (ref: string) => Record<string, string> = () => ({})) {
   // Over its limit (429): that provider rests for this model; answering clears it.
   const limited = (route: LiveRoute, r: Response) => (r.status === 429 ? noteRateLimited(route.item_id, route.source) : r.ok ? noteAnswered(route.item_id, route.source) : undefined);
   let last: { r: Response; route: LiveRoute; latencyMs: number } | undefined;
@@ -125,7 +127,7 @@ async function callRoutes(routes: LiveRoute[], body: (ref: string) => unknown, t
     const started = Date.now();
     const r = await fetch(route.endpoint!, {
       method: "POST",
-      headers: { ...(route.auth_header ? { [route.auth_header]: route.key } : { Authorization: `Bearer ${route.key}` }), "Content-Type": "application/json" },
+      headers: { ...(route.auth_header ? { [route.auth_header]: route.key } : { Authorization: `Bearer ${route.key}` }), "Content-Type": "application/json", ...headers(route.ref) },
       body: JSON.stringify(body(route.ref)),
       redirect: "error",
       signal: AbortSignal.timeout(timeout),
@@ -145,7 +147,7 @@ async function callRoutes(routes: LiveRoute[], body: (ref: string) => unknown, t
 }
 // Cost of a call to OrbytLink: the source's own figure, or the tokens at the route's cost per 1M
 // (USD per 1M tokens is micro-USD per token).
-const costOf = (body: any, route: LiveRoute, inputTokens: number, outputTokens: number) => {
+export const costOf = (body: any, route: LiveRoute, inputTokens: number, outputTokens: number) => {
   const reported = reportedCost(body);
   if (reported !== null) return { costMicro: reported, costBasis: "reported" as const };
   if (route.cost_in === null) return { costMicro: null, costBasis: null };

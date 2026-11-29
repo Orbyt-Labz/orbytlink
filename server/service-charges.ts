@@ -1,6 +1,6 @@
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
-import { addBalance, addMonth, aiSummary, usd } from "./ai.js";
+import { addBalance, addMonth, aiSummary, creditLink, usd } from "./ai.js";
 import { liveRoutes, priceOf } from "./catalog.js";
 import { recordCall } from "./ledger.js";
 
@@ -17,7 +17,7 @@ export function checkService(store: Store, w: string, item: string): number {
   if (!price) return 0;
   const s = aiSummary(store, w);
   if (!s.enabled) throw fail("An admin has turned paid use off for this workspace.");
-  if (s.balance < price) throw fail(`Not enough credit: this call costs $${usd(price).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}.`);
+  if (s.balance < price) throw fail(`Not enough credit: this call costs $${usd(price).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}. An admin can add credit at ${creditLink()}.`);
   if (s.monthlyLimit !== null && s.monthSpent + price > s.monthlyLimit) throw fail(`This call would pass the workspace's monthly limit of $${usd(s.monthlyLimit).toFixed(2)}.`);
   return price;
 }

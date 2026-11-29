@@ -438,8 +438,8 @@ export function configureAdmin(app: Express, store: Store) {
     try {
       const target = String(req.body?.target);
       const out =
-        target === "vercel-decision" ? await syncVercelLive(store, ["decision"]) : target === "vercel-chat" ? await syncVercelLive(store, ["chat"]) : target === "google" ? await syncGoogleLive(store) : null;
-      if (!out) throw new Error("target: vercel-decision, vercel-chat or google");
+        target === "vercel-decision" ? await syncVercelLive(store, ["decision"]) : target === "vercel-chat" ? await syncVercelLive(store, ["chat"]) : target === "vercel-media" ? await syncVercelLive(store, ["media"]) : target === "google" ? await syncGoogleLive(store) : null;
+      if (!out) throw new Error("target: vercel-decision, vercel-chat, vercel-media or google");
       audit(store, operator(res), "catalog.sync", target, out.lines);
       res.json({ lines: out.lines });
     } catch (error) {

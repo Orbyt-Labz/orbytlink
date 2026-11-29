@@ -6,7 +6,7 @@ import { LoaderCircle, Play } from "./icons";
 
 type Data = Record<string, any>;
 type Call = (path: string, body?: unknown, method?: string) => Promise<any>;
-export type ModelRow = { id: string; name: string; provider: string; category: string; context: number | null; input: [string, string] | null; output: [string, string] | null; from?: boolean; callable?: boolean; decision?: boolean };
+export type ModelRow = { id: string; name: string; provider: string; category: string; context: number | null; input: [string, string] | null; output: [string, string] | null; from?: boolean; callable?: boolean; decision?: boolean; task?: string };
 export const dollars = (micro: number, digits = 2) => `$${(micro / 1_000_000).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 6) })}`;
 const price = (r: [string, string] | null, from?: boolean) => (r ? `${from ? "From " : ""}$${Number(r[0]).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} / ${r[1]}` : "—");
 // Only text models priced per token can be called for now; the server checks the same rule.
@@ -19,10 +19,12 @@ export function ModelDetail({ model: m, ai, call, onSpent }: { model: ModelRow; 
   const [result, setResult] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const ready = ai.configured && ai.enabled && callable(m);
-  const why = m.decision
+  const why = m.task
+    ? `${m.decision ? "A decision model: it picks among options instead of writing text." : `A ${m.category.toLowerCase()} model.`} Agents call it through MCP with orbytlink__ai_generate (task "${m.task}", model "${m.id}"), billed to this workspace's AI credit.`
+    : m.decision
     ? "A decision model: it picks among options instead of writing text. The browser uses these."
     : !callable(m)
-    ? "Only text models can be called through OrbytLink for now."
+    ? "This model is on the price list only: OrbytLink can't call it yet."
     : !ai.configured
       ? "AI models are not switched on for this OrbytLink server yet."
       : !ai.enabled

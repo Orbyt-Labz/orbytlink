@@ -16,7 +16,7 @@ import { credentialFor } from "./oauth.js";
 import { addSkill, enabledSkills, skillCatalog, skillText } from "./skills.js";
 import { frontMatter, MIN_INSTALLS, searchRegistry } from "./skill-registry.js";
 import { resumeWorkflow, runWorkflow, saveWorkflow, visibleTo, workflowInputSchema, workflowToolName, type RunOutcome } from "./workflows.js";
-import { AI_TOOL, aiConfigured, aiInputSchema, aiSummary, generate, usd } from "./ai.js";
+import { AI_TOOL, aiConfigured, aiSummary, usd } from "./ai.js";
 import { BROWSER_TOOL, browse, browseText, browserConfigured, browserInputSchema } from "./browser.js";
 import { INSTANT_CALL, INSTANT_GET, INSTANT_SEARCH, callInstant, instantCallSchema, instantConfigured, instantGetSchema, instantSearchSchema, instantTool, searchInstant } from "./instant.js";
 import { MAPS_TOOL, SCRAPE_TOOL, mapsInputSchema, scrape, scrapeInputSchema, scrapeMaps, scraperConfigured } from "./scraper.js";
@@ -28,6 +28,7 @@ import { allowedMethods, apiCall } from "./apis.js";
 import { ToolIndex, sameApp } from "./tool-search.js";
 import { origin } from "./mcp-oauth.js";
 import { ANALYTICS_TOOL, analyticsAccounts, analyticsTool, readUiResource, runAnalytics, uiResources } from "./mcp-apps.js";
+import { aiTool, callAiTool } from "./ai-media.js";
 
 // MCP clients accept tool names matching ^[a-zA-Z0-9_-]{1,64}$.
 const clean = (value: string) =>
@@ -111,6 +112,30 @@ const SEARCH_INSTRUCTIONS =
 const ALL_INSTRUCTIONS =
   "OrbytLink is a gateway to the apps this workspace has connected. Tool names are <app>__<tool>. " + BASE_INSTRUCTIONS;
 
+// OrbytLink's own tools that work with no account connected, billed per call from the workspace's
+// credit (the scraper is free within a daily allowance). Agents are told to reach for them when no
+// connected app covers a job, instead of stopping at a connect link.
+export function payPerUse(store: Store, w: string) {
+  const ai = aiSummary(store, w).enabled;
+  return {
+    instant: instantConfigured() && ai,
+    scrape: scraperConfigured(),
+    browse: browserConfigured(store, w) && ai,
+    models: aiConfigured(store) && ai,
+  };
+}
+function payPerUseInstructions(store: Store, w: string) {
+  const p = payPerUse(store, w);
+  const tools = [
+    p.instant ? `${INSTANT_SEARCH} (ready data tools: search results, people and company data such as work emails, social profiles, SEO, reviews and more)` : "",
+    p.scrape ? `${SCRAPE_TOOL} (read web pages and the contacts they publish; free within a daily allowance)` : "",
+    p.browse ? `${BROWSER_TOOL} (a real browser for web tasks)` : "",
+    p.models ? "OrbytLink's AI model tools" : "",
+  ].filter(Boolean);
+  if (!tools.length) return "";
+  return ` When no connected app covers a job, check OrbytLink's own tools before sending a connect link: ${tools.join("; ")}. They need no account and bill this workspace's credit per call, so tell the user the price (instant tools list it) and ask before many calls or a costly one; connecting their own app with ${CONNECT_TOOL} is the alternative.`;
+}
+
 export function gatewayServer(
   store: Store,
   services: ServiceAdapters,
@@ -129,7 +154,7 @@ export function gatewayServer(
     {
       // resources: the ui:// views of MCP Apps (mcp-apps.ts).
       capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false } },
-      instructions: mode === "search" ? SEARCH_INSTRUCTIONS : ALL_INSTRUCTIONS,
+      instructions: (mode === "search" ? SEARCH_INSTRUCTIONS : ALL_INSTRUCTIONS) + payPerUseInstructions(store, w),
     },
   );
   const allowed = identity.permissions.includes("call");
@@ -355,10 +380,12 @@ function findTools(store: Store, w: string, args: Record<string, unknown>) {
   })));
   const hits = index.search(query, limit, app || undefined);
   const stored = app ? [] : apisMatching(apis, query);
-  if (!hits.length)
-    return stored.length
-      ? toolText(JSON.stringify({ tools: [], ...apiHint(stored) }, null, 1))
-      : toolText(`No tools match "${query}". Try other words, or orbytlink__list_apps to see what is connected.`);
+  if (!hits.length) {
+    if (stored.length) return toolText(JSON.stringify({ tools: [], ...apiHint(stored) }, null, 1));
+    const p = payPerUse(store, w);
+    const fallback = p.instant ? ` No connected app does it? ${INSTANT_SEARCH} finds ready pay-per-call tools that need no account.` : "";
+    return toolText(`No tools match "${query}". Try other words, or orbytlink__list_apps to see what is connected.${fallback}`);
+  }
   return toolText(JSON.stringify({
     ...(stored.length ? { apis: stored } : {}),
     tools: hits.map((h) => {
@@ -577,16 +604,10 @@ function ownTools(store: Store, w: string, identity: Identity) {
       },
     );
   }
-  // AI models, billed to the workspace's credit; listed only when they can actually be used.
-  if (aiConfigured(store) && aiSummary(store, w).enabled)
-    tools.push({
-      name: AI_TOOL,
-      title: "Ask an AI model",
-      description:
-        "Run a prompt on an AI model (text models from OrbytLink → Catalog → AI models, e.g. anthropic/claude-haiku-4.5 or openai/gpt-5-mini) and get its reply. Each call is charged to this workspace's AI credit at the listed price; credit for maxTokens is held until the call ends.",
-      inputSchema: aiInputSchema,
-      annotations: { openWorldHint: true },
-    });
+  // Every AI model kind through one tool: a task (text, image, speech, transcribe, embed, rerank,
+  // decide) and an optional model. Billed to the workspace's credit; listed while some task can run.
+  const ai = aiTool(store, w);
+  if (ai) tools.push(ai);
   // A chart of a connected Google Analytics property, drawn in the chat by hosts that support MCP Apps.
   const chart = analyticsTool(analyticsAccounts(apis));
   if (chart) tools.push(chart);
@@ -840,7 +861,12 @@ async function callOwnTool(store: Store, services: ServiceAdapters, identity: Id
   if (name === API_REQUEST_TOOL) return callStoredApi(store, identity, args);
   if (name === CONNECT_TOOL) {
     const out = connectApp(store, w, canConfigure(identity), args);
-    return toolText("error" in out ? (out.error as string) : JSON.stringify(out, null, 1), "error" in out);
+    if ("error" in out) return toolText(out.error as string, true);
+    // Something nobody has connected may still be doable now, pay per call.
+    const missing = Array.isArray(out.results) && !out.results.some((r: any) => /connected/i.test(String(r.status)) && !/not connected/i.test(String(r.status)));
+    const p = payPerUse(store, w);
+    const now = missing && (p.instant || p.scrape) ? { orNow: `No account needed: ${[p.instant ? `${INSTANT_SEARCH} may have a ready tool for this job (pay per call from the workspace's credit, price shown)` : "", p.scrape ? `${SCRAPE_TOOL} reads public pages` : ""].filter(Boolean).join("; ")}. Offer it alongside the connect link.` } : {};
+    return toolText(JSON.stringify({ ...out, ...now }, null, 1));
   }
   if (name === INSTANT_SEARCH || name === INSTANT_GET || name === INSTANT_CALL) {
     try {
@@ -875,16 +901,7 @@ async function callOwnTool(store: Store, services: ServiceAdapters, identity: Id
       return toolText(issues ? issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") : (error as Error).message, true);
     }
   }
-  if (name === AI_TOOL) {
-    try {
-      const r = await generate(store, identity, args, "agent");
-      store.audit(w, identity.user, "ai.generate", `${r.model} · $${usd(r.costMicro).toFixed(6)}`);
-      return toolText(r.text);
-    } catch (error) {
-      const issues = (error as any)?.issues as { path: (string | number)[]; message: string }[] | undefined;
-      return toolText(issues ? issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") : (error as Error).message, true);
-    }
-  }
+  if (name === AI_TOOL) return callAiTool(store, identity, args);
   if (name === "orbytlink__api_docs") {
     const match = enabledApis(store, w).find((a) => a.slug === args.api);
     if (!match) return toolText("Unknown or disabled API.", true);
