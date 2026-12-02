@@ -49,7 +49,7 @@ None of it is live yet. The work is uncommitted on the development machine, and 
 
 ## Not done yet (known gaps)
 
-- **Not deployed.** Commit, push to github.com/prabalp, then deploy to the VPS. The tables are created automatically on first start.
+- **Not deployed.** Commit, push to github.com/Orbyt-Labz, then deploy to the VPS. The tables are created automatically on first start.
 - **No review of public skills.** Anyone can make a skill they wrote public; the only control is the operator block command. Decide on a review step or a report button before real users publish.
 - **No updates for skills.sh skills.** A skill stays pinned to the commit it was added at. There is no "check for a newer version" or refresh.
 - **Sharing by email is unchecked.** A skill can be shared with any email, including ones with no account yet, and nobody is notified.

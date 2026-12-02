@@ -3,10 +3,10 @@
   "name": "com.orbytlink/orbytlink",
   "title": "OrbytLink",
   "description": "One MCP endpoint for all your connected apps, plus skills and workflows. Sign in once with OAuth.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "websiteUrl": "https://orbytlink.com/docs",
   "repository": {
-    "url": "https://github.com/prabalp/orbytlink",
+    "url": "https://github.com/Orbyt-Labz/orbytlink",
     "source": "github"
   },
   "icons": [
