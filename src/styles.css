@@ -435,6 +435,7 @@ td small.muted { display: block; margin-top: 4px; }
 .consent-fields .field { margin-bottom: 0; }
 .consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
 .consent-actions.single { grid-template-columns: 1fr; }
+.consent-card .info-row p strong { color: var(--foreground); font-weight: 500; }
 .auth-error { margin: 0 0 8px; border: 1px solid var(--destructive); color: var(--destructive); border-radius: 8px; padding: 10px 12px; font-size: 14px; text-align: center; }
 .auth-form { margin-top: 24px; }
 .auth-field { margin-bottom: 16px; }

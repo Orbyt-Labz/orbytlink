@@ -1481,7 +1481,7 @@ function AuthorizeAgent({ id, info, state: s, onDone, onSignOut }: { id: string;
             <>
               <h1>Connect {info.client}</h1>
               <p className="consent-lead">
-                {info.client} wants to use the connected apps, skills and workflows in your OrbytLink workspace.
+                {info.client} wants to use the connected apps, skills and workflows in your OrbytLink workspace. It can read data and make changes in those apps when you ask it to, including sending or deleting. Your keys and passwords stay in OrbytLink and are never shown to it.
               </p>
               <p className="consent-who">
                 Signed in as {s.identity.email} · <button type="button" className="text-button" onClick={onSignOut}>Not you?</button>
@@ -1503,7 +1503,7 @@ function AuthorizeAgent({ id, info, state: s, onDone, onSignOut }: { id: string;
               </div>
               <div className="info-row">
                 <LockKeyhole size={16} />
-                <p>You’ll return to {info.destination}. Disconnect {info.client} any time from Connect agents.</p>
+                <p>Only allow this if you started it from {info.client}. You’ll return to <strong>{info.destination}</strong>. Disconnect {info.client} any time from Connect agents.</p>
               </div>
               <div className="consent-actions">
                 <button className="secondary" disabled={busy} onClick={() => void answer(false)}>Cancel</button>
