@@ -29,6 +29,7 @@ import { ToolIndex, sameApp } from "./tool-search.js";
 import { origin } from "./mcp-oauth.js";
 import { ANALYTICS_TOOL, analyticsAccounts, analyticsTool, readUiResource, runAnalytics, uiResources } from "./mcp-apps.js";
 import { aiTool, callAiTool } from "./ai-media.js";
+import { hinted } from "./hints.js";
 
 // MCP clients accept tool names matching ^[a-zA-Z0-9_-]{1,64}$.
 const clean = (value: string) =>
@@ -147,6 +148,7 @@ export function gatewayServer(
   const server = new Server(
     {
       name: "OrbytLink",
+      title: "OrbytLink",
       version: "0.3.0",
       websiteUrl: "https://orbytlink.com",
       icons: [{ src: `${origin()}/favicon.png`, mimeType: "image/png", sizes: ["128x128"] }],
@@ -161,8 +163,8 @@ export function gatewayServer(
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     if (!allowed) return { tools: [] };
     const tools = gatewayTools(store, w);
-    if (mode === "all") return { tools: [...tools.map(listed), ...ownTools(store, w, identity)] };
-    return { tools: [...discoveryTools(tools, storedApis(store, w)), ...pinnedTools(store, w, tools).map(listed), ...ownTools(store, w, identity)] };
+    if (mode === "all") return { tools: [...tools.map(listed), ...ownTools(store, w, identity)].map(hinted) };
+    return { tools: [...discoveryTools(tools, storedApis(store, w)), ...pinnedTools(store, w, tools).map(listed), ...ownTools(store, w, identity)].map(hinted) };
   });
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: allowed ? uiResources() : [] }));
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {

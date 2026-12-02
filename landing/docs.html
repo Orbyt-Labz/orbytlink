@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect OrbytLink to your AI agent · Docs</title>
+<meta name="description" content="Connect OrbytLink to Claude, ChatGPT, Cursor or any MCP client with one URL: setup, what the tools do, permissions and support.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Connect OrbytLink to your AI agent · Docs">
+<meta property="og:description" content="Connect OrbytLink to Claude, ChatGPT, Cursor or any MCP client with one URL: setup, what the tools do, permissions and support.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://orbytlink.com/docs">
+<meta property="og:image" content="https://orbytlink.com/og-image.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OrbytLink: the self optimizing workspace for AI agents.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Connect OrbytLink to your AI agent · Docs">
+<meta name="twitter:description" content="Connect OrbytLink to Claude, ChatGPT, Cursor or any MCP client with one URL: setup, what the tools do, permissions and support.">
+<meta name="twitter:image" content="https://orbytlink.com/og-image.png?v=2">
+<link rel="canonical" href="https://orbytlink.com/docs">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cg transform='translate(4 4) scale(0.857)' stroke='%23000' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpolygon points='14,14 14,1 23.19,4.81' fill='%23fff'/%3E%3Cpolygon points='14,14 23.19,4.81 27,14 23.19,23.19 14,27 4.81,23.19 1,14 4.81,4.81 14,1' fill='%23EDF2F5' fill-opacity='.72'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.theme = "light";</script>
+<style>
+:root {
+  --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --col: 1200px; --gw: min(var(--col), 100% - 48px); --gp: 32px;
+  --bg: #000; --text: #EDF2F5; --text-strong: #FFF; --text-2: #9F9F9F; --muted: #828282; --tert: #505050;
+  --border: #232323; --border-strong: #2C2C2C; --hover: #1B1B1B; --raised: #0A0A0B;
+  --btn-bg: #FFF; --btn-fg: #222; --btn-hover: #CDCDCD; --logo-fill: #EDF2F5; --header-bg: rgb(0 0 0 / 0.9); --link: #47A8FF;
+}
+:root[data-theme="light"] {
+  --bg: #FFF; --text: #0D0D0D; --text-strong: #000; --text-2: #5E5E62; --muted: #6E6E73; --tert: #A1A1A6;
+  --border: #E8E8EA; --border-strong: #DADADD; --hover: #F4F4F5; --raised: #FAFAFA;
+  --btn-bg: #0D0D0D; --btn-fg: #FFF; --btn-hover: #333; --logo-fill: #0D0D0D; --header-bg: rgb(255 255 255 / 0.88); --link: #0B6BCB;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/26px var(--font); letter-spacing: -0.2px; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--tert); outline-offset: 2px; border-radius: 6px; }
+.wrap { width: var(--gw); margin-inline: auto; padding-inline: var(--gp); position: relative; }
+.guides { position: fixed; inset: 0; pointer-events: none; }
+.guides::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: var(--gw); transform: translateX(-50%); border-inline: 1px solid var(--border); }
+header, main, footer { position: relative; z-index: 1; }
+.site-header { position: sticky; top: 0; z-index: 10; height: 56px; background: var(--header-bg); border-bottom: 1px solid var(--border); -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px); }
+.site-header .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-inline: 16px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; letter-spacing: -0.3px; }
+.brand svg { width: 22px; height: 22px; }
+.mark-a { fill: var(--logo-fill); } .mark-b { fill: var(--logo-fill); fill-opacity: 0.55; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.login { font-size: 14px; font-weight: 500; padding: 0 8px; }
+.btn { display: inline-flex; align-items: center; height: 32px; padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: 0.105px; background: var(--btn-bg); color: var(--btn-fg); transition: background-color 200ms ease-in-out; white-space: nowrap; }
+.btn:hover { background: var(--btn-hover); }
+.doc { padding: 96px 0 112px; }
+.crumbs { font-size: 14px; color: var(--muted); }
+.crumbs a:hover { color: var(--text); }
+h1 { margin: 20px 0 0; font-size: 48px; line-height: 56px; letter-spacing: -1.08px; font-weight: 500; }
+.meta { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 64px; margin-top: 64px; align-items: start; }
+.toc { position: sticky; top: 88px; display: grid; gap: 2px; font-size: 14px; }
+.toc a { color: var(--muted); padding: 4px 0; transition: color 300ms ease-out; }
+.toc a:hover { color: var(--text); }
+.body { max-width: 704px; }
+.body .intro { margin: 0; font-size: 18px; line-height: 28px; color: var(--text-2); }
+.body h2 { margin: 48px 0 0; padding-top: 32px; border-top: 1px solid var(--border); font-size: 24px; line-height: 32px; letter-spacing: -0.3px; font-weight: 500; }
+.body h3 { margin: 24px 0 0; font-size: 16px; line-height: 24px; font-weight: 500; }
+.body p, .body li { color: var(--text-2); }
+.body p { margin: 12px 0 0; }
+.body ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.body li { position: relative; padding-left: 18px; }
+.body li::before { content: ""; position: absolute; left: 0; top: 10px; width: 6px; height: 6px; border-radius: 2px; background: var(--tert); }
+.body strong { color: var(--text); font-weight: 500; }
+.body a { color: var(--link); }
+.body a:hover { text-decoration: underline; }
+.note { margin-top: 32px; padding: 16px 20px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--border); font-size: 14px; line-height: 22px; color: var(--text-2); }
+.site-footer { border-top: 1px solid var(--border); padding: 32px 0; }
+.site-footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.site-footer a:hover, .site-footer a[aria-current] { color: var(--text); }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 40px; }
+  th, td { white-space: normal; padding: 10px 12px; }
+  .toc { position: static; grid-template-columns: 1fr 1fr; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+}
+.table-wrap { margin-top: 20px; overflow-x: auto; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { font-weight: 500; color: var(--text); background: var(--raised); }
+td { color: var(--text-2); }
+tbody tr:last-child td { border-bottom: 0; }
+.price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.price-card, .contact-card { padding: 20px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--border); }
+.price-card h3 { margin: 0; font-size: 14px; color: var(--muted); }
+.price-card .price { margin-top: 4px; font-size: 24px; line-height: 32px; font-weight: 500; color: var(--text); letter-spacing: -0.3px; }
+.price-card p { font-size: 14px; line-height: 22px; }
+.contact-card { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.contact-card .label { font-size: 14px; color: var(--muted); }
+.contact-card .big { font-size: 18px; line-height: 28px; color: var(--text); }
+@media (max-width: 640px) { .price-grid, .contact-card { grid-template-columns: 1fr; } }
+@media (max-width: 767px) {
+  :root { --gw: calc(100% - 24px); --gp: 16px; }
+  .doc { padding: 56px 0 80px; }
+  h1 { font-size: 36px; line-height: 40px; letter-spacing: -0.81px; }
+  .login { display: none; }
+  body { font-size: 15px; }
+}
+</style>
+</head>
+<body>
+<div class="guides" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="mark" viewBox="0 0 28 28"><g stroke="var(--bg)" stroke-width="1.1" stroke-linejoin="round"><polygon class="mark-a" points="14,14 14,1 23.19,4.81"/><polygon class="mark-b" points="14,14 23.19,4.81 27,14"/><polygon class="mark-b" points="14,14 27,14 23.19,23.19"/><polygon class="mark-b" points="14,14 23.19,23.19 14,27"/><polygon class="mark-b" points="14,14 14,27 4.81,23.19"/><polygon class="mark-b" points="14,14 4.81,23.19 1,14"/><polygon class="mark-b" points="14,14 1,14 4.81,4.81"/><polygon class="mark-b" points="14,14 4.81,4.81 14,1"/></g></symbol></defs></svg>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
+    <div class="actions"><a class="login" href="https://app.orbytlink.com/">Log in</a><a class="btn" href="/#access">Get started</a></div>
+  </div>
+</header>
+<main class="doc">
+  <div class="wrap">
+    <div class="crumbs"><a href="/">Home</a> / Docs</div>
+    <h1>Connect OrbytLink to your agent</h1>
+    <div class="meta">Last updated 1 December 2026</div>
+    <div class="layout">
+      <nav class="toc" aria-label="On this page"><a href="#connect">Connect</a><a href="#examples">Example prompts</a><a href="#tools">Tools</a><a href="#permissions">Permissions and safety</a><a href="#support">Support</a></nav>
+      <article class="body">
+        <p class="intro">OrbytLink is one MCP endpoint for every app you connect. Add your apps once, then give any agent a single URL. Credentials stay on OrbytLink and are never returned to the agent.</p>
+
+        <h2 id="connect">Connect</h2>
+        <p>The server address is <strong>https://app.orbytlink.com/mcp</strong>. It uses Streamable HTTP and signs in with OAuth, so there is no token to copy.</p>
+        <ul>
+          <li><strong>Claude:</strong> add a custom connector in Settings → Connectors, paste the URL, then sign in to OrbytLink and approve access.</li>
+          <li><strong>ChatGPT:</strong> turn on developer mode in Settings → Apps, create an app with the URL and OAuth, then sign in and approve.</li>
+          <li><strong>Cursor, VS Code, Claude Code and other MCP clients:</strong> add a remote server with the URL. Clients that cannot use OAuth can use a per-agent token from <strong>Connect agents</strong>.</li>
+        </ul>
+        <p>First time here? <a href="https://app.orbytlink.com/register">Create a free account</a>, then connect an app under <strong>Connections</strong> so the agent has something to use. Without any app connected, the agent can still use OrbytLink's pay-per-use tools.</p>
+
+        <h2 id="examples">Example prompts</h2>
+        <ul>
+          <li>"Which apps do I have connected in OrbytLink?"</li>
+          <li>"Find the leads who replied last week in my outreach tool and add them to my CRM."</li>
+          <li>"Pull last month's traffic from Google Analytics and chart it."</li>
+          <li>"I do this every Monday. Save it as a workflow."</li>
+        </ul>
+
+        <h2 id="tools">Tools</h2>
+        <p>The agent sees one set of tools for all your apps. With many apps connected, OrbytLink lists a few discovery tools and the agent searches for the rest, which keeps the context small.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Tool</th><th>What it does</th><th>Changes data</th></tr></thead>
+          <tbody>
+            <tr><td>orbytlink__find_tools</td><td>Finds the tools of your connected apps that fit a task</td><td>No</td></tr>
+            <tr><td>orbytlink__call_tool</td><td>Runs a connected app's tool; what it does depends on the tool chosen</td><td>Can</td></tr>
+            <tr><td>orbytlink__list_apps</td><td>Lists connected apps and stored APIs</td><td>No</td></tr>
+            <tr><td>orbytlink__connect_app</td><td>Returns a link for connecting an app that is not connected yet</td><td>No</td></tr>
+            <tr><td>orbytlink__find_skills, use_skill</td><td>Finds and loads reusable instructions for a task</td><td>No</td></tr>
+            <tr><td>orbytlink__add_skill, write_skill</td><td>Turns on or saves a skill, when you ask</td><td>Your skills only</td></tr>
+            <tr><td>orbytlink__api_docs, api_request</td><td>Reads and calls APIs you stored in OrbytLink</td><td>Can</td></tr>
+            <tr><td>orbytlink__create_workflow, save_workflow, export_workflow</td><td>Drafts, saves and exports a fixed sequence of tool calls; a person reviews a draft before it is enabled</td><td>Your workflows only</td></tr>
+            <tr><td>workflow__*</td><td>Runs a saved workflow</td><td>Can</td></tr>
+            <tr><td>orbytlink__scrape, scrape_maps, browse, instant_*, ai_generate</td><td>Pay-per-use web, data and AI model tools, billed to your credit</td><td>browse can</td></tr>
+          </tbody>
+        </table></div>
+        <p>Every tool states whether it is read-only or may delete data, so your agent can ask you first. Tools that come from your apps keep the hints the app declares; an app tool that declares none is treated as able to change data unless its name is clearly a read.</p>
+
+        <h2 id="permissions">Permissions and safety</h2>
+        <ul>
+          <li><strong>You choose what is reachable.</strong> Only apps you connected, and only while you leave them on. Each agent can have its own token or OAuth grant.</li>
+          <li><strong>Credentials never reach the agent.</strong> Keys are stored encrypted and added by OrbytLink when it calls the app.</li>
+          <li><strong>Revoke any time.</strong> Revoke an agent's token under <strong>Connect agents</strong>, or disconnect an app under <strong>Connections</strong>. Access stops immediately.</li>
+          <li><strong>Records.</strong> Calls appear in your activity log with secrets removed. See the <a href="/privacy">privacy policy</a>.</li>
+        </ul>
+
+        <h2 id="support">Support</h2>
+        <p>Email <a href="mailto:hello@orbytlink.com">hello@orbytlink.com</a>; a person answers within 2 business days. For a vulnerability, email us before disclosing it. More on the <a href="/contact">contact page</a>.</p>
+      </article>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap"><span>© 2026 OrbytLink</span><nav aria-label="Legal"><a href="/">Home</a><a href="/about.html">About</a><a href="/blog/">Blog</a><a href="/pricing.html">Pricing</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refund.html">Refunds</a><a href="/docs" aria-current="page">Docs</a><a href="/contact.html">Contact</a></nav></div>
+</footer>
+<script src="/ref.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.orbytlink/orbytlink",
+  "title": "OrbytLink",
+  "description": "One MCP endpoint for all your connected apps, with skills and workflows. Connect apps once; agents reach them through one URL with OAuth.",
+  "version": "0.3.0",
+  "websiteUrl": "https://orbytlink.com/docs",
+  "icons": [{ "src": "https://app.orbytlink.com/favicon.png", "mimeType": "image/png", "sizes": ["128x128"] }],
+  "remotes": [{ "type": "streamable-http", "url": "https://app.orbytlink.com/mcp" }]
+}

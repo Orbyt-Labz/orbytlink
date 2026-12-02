@@ -1,3 +1,4 @@
+import { READ_NAME } from "./hints.js";
 import { checkService, chargeService } from "./service-charges.js";
 import { MCP_CALL } from "./catalog.js";
 import { randomUUID } from "node:crypto";
@@ -291,7 +292,7 @@ export function changesThings(store: Store, workspace: string, tool: string, met
   return toolChanges(def);
 }
 // An app's own hints win; without them, a tool named like a read (get_, list_, search_ …) is one.
-export const READ_NAME = /^(get|list|search|find|read|fetch|query|lookup|describe|count|check|retrieve|view|show)([_\-A-Z]|$)/;
+export { READ_NAME };
 export const toolChanges = (def?: Partial<Row>) =>
   def?.annotations?.readOnlyHint ? false : def?.annotations?.destructiveHint ? true : !READ_NAME.test(String(def?.name ?? ""));
 // A failure that certainly happened before the app acted on the request: retrying can't repeat

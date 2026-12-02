@@ -40,3 +40,6 @@ OrbytLink is a gateway for AI agents. A team connects each app once (an MCP serv
 
 - [Open the app](https://app.orbytlink.com/): sign up and connect an agent
 - [Sitemap](https://orbytlink.com/sitemap.xml)
+
+## Docs
+- [Connect OrbytLink to your agent](https://orbytlink.com/docs): MCP URL, setup for Claude and ChatGPT, tools, permissions and support.
