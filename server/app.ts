@@ -14,6 +14,7 @@ import { configureEmailAuth, derive } from "./auth.js";
 import { configureOAuthCallback, configureOAuthRoutes, credentialFor, dropOAuth, redirectUri } from "./oauth.js";
 import { adapters, type ServiceAdapters } from "./adapters.js";
 import { configureMcpOAuth, crossOriginAllowed, mcpCors, resourceMetadataUrl } from "./mcp-oauth.js";
+import { configureDemoNotes } from "./demo-notes.js";
 import { API_REQUEST_TOOL, enabledApis, gatewayServer, gatewayTools, visibleWorkflowTools } from "./gateway.js";
 import { configureOrgs, describe, syncOrgName } from "./orgs.js";
 import { addSkill, libraryEntry, removeSkill, skillCatalog, skillText } from "./skills.js";
@@ -127,6 +128,8 @@ export function createApp(
   ensureCatalog(store);
   initializeWorkflows(store);
   const oauthKey = derive(store, "orbytlink:oauth:v1");
+  // A harmless sample MCP server for directory reviewers; off unless DEMO_NOTES_TOKEN is set.
+  configureDemoNotes(app);
   configureOAuthCallback(
     app,
     store,

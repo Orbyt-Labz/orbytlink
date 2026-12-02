@@ -5,7 +5,7 @@
 // production. Safe to run again: it signs in if the account exists and skips apps already added.
 //
 //   BASE_URL=http://127.0.0.1:3300 REVIEWER_EMAIL=reviewer@orbytlink.com \
-//   REVIEWER_PASSWORD='…at least 12 characters…' node scripts/seed-reviewer.mjs
+//   REVIEWER_PASSWORD='…at least 12 characters…' [DEMO_NOTES_TOKEN=…] node scripts/seed-reviewer.mjs
 //
 // The password comes from the environment on purpose: it is never written to the repository.
 const base = (process.env.BASE_URL || "").replace(/\/+$/, "");
@@ -24,6 +24,16 @@ const APPS = [
     endpoint: "https://mcp.deepwiki.com/mcp",
   },
 ];
+// OrbytLink's own sample notes app (server/demo-notes.ts): the one a reviewer can write to and
+// delete from without touching anything real. Needs the server's DEMO_NOTES_TOKEN.
+if (process.env.DEMO_NOTES_TOKEN)
+  APPS.push({
+    name: "Demo Notes",
+    description: "Sample notes for trying OrbytLink: read, search, add and delete notes. Nothing real is stored.",
+    endpoint: `${base}/demo-notes/mcp`,
+    auth: "bearer",
+    secret: process.env.DEMO_NOTES_TOKEN,
+  });
 
 let cookie = "";
 async function call(path, { method = "GET", body } = {}) {
@@ -64,7 +74,7 @@ const have = new Map((state.connections || []).map((c) => [c.name, c]));
 for (const app of APPS) {
   let row = have.get(app.name);
   if (!row) {
-    row = await call("/api/connections", { method: "POST", body: { ...app, kind: "mcp", auth: "none", enabled: true } });
+    row = await call("/api/connections", { method: "POST", body: { auth: "none", ...app, kind: "mcp", enabled: true } });
     console.log(`Added ${app.name}.`);
   }
   const tested = await call(`/api/connections/${row.id}/test`, { method: "POST" });
