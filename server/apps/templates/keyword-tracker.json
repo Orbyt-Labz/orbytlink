@@ -1,0 +1,111 @@
+{
+  "key": "keyword-tracker",
+  "name": "Keyword rank tracker",
+  "description": "Checks where your site ranks for a list of keywords once a day, using a search tool from one of your connected apps, keeps the history, and flags a keyword that drops out of the top positions.",
+  "version": 1,
+  "settings": {
+    "tool": { "type": "string", "label": "Search tool", "required": true, "description": "The tool that searches, as the gateway names it (app__tool). It gets {query} and answers {results: [{url, position}]}." },
+    "domain": { "type": "string", "label": "Your site", "required": true, "min": 3, "max": 200, "description": "e.g. example.com" },
+    "alertBelow": { "type": "integer", "label": "Alert when a keyword falls below position", "min": 1, "max": 100, "default": 10 }
+  },
+  "rules": [
+    { "check": "!contains(settings.domain, ' ') && contains(settings.domain, '.')", "path": "domain", "message": "Give the site as a domain, like example.com" }
+  ],
+  "start_rules": [
+    { "check": "count('keywords') > 0", "message": "Add keywords before starting the tracker" }
+  ],
+  "tables": {
+    "keywords": {
+      "label": "Keywords",
+      "unique": "keyword",
+      "unique_message": "already tracked",
+      "status": "status",
+      "max_rows": 500,
+      "fields": {
+        "keyword": { "type": "string", "required": true, "min": 1, "max": 200 },
+        "position": { "type": "integer", "input": false },
+        "best": { "type": "integer", "input": false },
+        "status": { "type": "string", "input": false, "default": "new" },
+        "checked_at": { "type": "datetime", "input": false }
+      }
+    },
+    "history": {
+      "label": "History",
+      "fields": {
+        "keyword_id": { "type": "string" },
+        "keyword": { "type": "string" },
+        "position": { "type": "integer" },
+        "at": { "type": "datetime" }
+      }
+    }
+  },
+  "workflows": {
+    "check": {
+      "label": "Daily rank check",
+      "trigger": { "every": 1440 },
+      "steps": [
+        { "query": { "table": "keywords", "order": "checked_at", "limit": 200 }, "as": "keywords" },
+        { "set": { "alerts": "0", "failed": "0" } },
+        {
+          "for_each": "keywords",
+          "as": "k",
+          "do": [
+            { "action": "tool", "label": "Rank of {{ k.keyword }}", "args": { "name": "settings.tool", "arguments": "{query: k.keyword}" }, "as": "res", "catch": true, "on_hold": "skip" },
+            {
+              "if": "res.error != null",
+              "then": [
+                { "set": { "failed": "failed + 1" } },
+                { "log": { "kind": "error", "detail": "{{ k.keyword }}: {{ res.error }}", "row": "k.id" } }
+              ],
+              "else": [
+                { "set": { "hit": "find(res.results ?? [], r => contains(lower(r.url), lower(settings.domain)))" } },
+                { "set": { "pos": "hit != null ? number(hit.position) : null" } },
+                { "insert": { "table": "history", "values": { "keyword_id": "k.id", "keyword": "k.keyword", "position": "pos", "at": "now()" } } },
+                {
+                  "update": {
+                    "row": "k.id",
+                    "set": {
+                      "position": "pos",
+                      "best": "pos == null ? k.best : (k.best == null ? pos : min(k.best, pos))",
+                      "status": "pos == null ? 'not ranking' : (pos <= settings.alertBelow ? 'top' : 'low')",
+                      "checked_at": "now()"
+                    }
+                  }
+                },
+                {
+                  "if": "k.position != null && k.position <= settings.alertBelow && (pos == null || pos > settings.alertBelow)",
+                  "then": [
+                    { "set": { "alerts": "alerts + 1" } },
+                    { "log": { "kind": "alert", "detail": "{{ k.keyword }} fell from #{{ k.position }} to {{ pos == null ? 'not ranking' : '#' + pos }}", "row": "k.id" } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        { "finish": "{checked: len(keywords), alerts: alerts, failed: failed}" }
+      ]
+    }
+  },
+  "summary": {
+    "alerts": "count_events('alert')",
+    "inTop": "count('keywords', {status: 'top'})"
+  },
+  "views": [
+    { "type": "stats", "table": "keywords", "by": "status", "items": [{ "label": "Alerts", "value": "count_events('alert')" }] },
+    {
+      "type": "table",
+      "table": "keywords",
+      "label": "Keywords",
+      "add": true,
+      "columns": [
+        { "field": "keyword", "label": "Keyword" },
+        { "value": "row.position == null ? '–' : '#' + row.position", "label": "Position" },
+        { "value": "row.best == null ? '–' : '#' + row.best", "label": "Best" },
+        { "field": "status", "label": "Status" },
+        { "value": "row.checked_at ? date(row.checked_at) : 'not yet'", "label": "Checked" }
+      ]
+    },
+    { "type": "log", "label": "Activity" }
+  ]
+}

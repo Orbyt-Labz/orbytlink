@@ -4,6 +4,7 @@ import { apiCall } from "./apis.js";
 import { checkService, chargeService } from "./service-charges.js";
 import { API_CALL } from "./catalog.js";
 import { ANALYTICS_HTML } from "./mcp-apps-ui.js";
+import { APP_HTML, APP_UI } from "./apps/ui.js";
 
 // MCP Apps (the io.modelcontextprotocol/ui extension): a tool names a ui:// resource in its _meta,
 // and hosts that support it (Claude, ChatGPT, VS Code…) render that HTML in a sandboxed frame
@@ -23,6 +24,13 @@ const resources = [
     title: "Google Analytics chart",
     description: "An interactive chart of a Google Analytics (GA4) report.",
     html: ANALYTICS_HTML,
+  },
+  {
+    uri: APP_UI,
+    name: "app",
+    title: "OrbytLink app",
+    description: "The page of an OrbytLink app: its numbers, tables with buttons, and activity.",
+    html: APP_HTML,
   },
 ];
 export const uiResources = () => resources.map(({ uri, name, title, description }) => ({ uri, name, title, description, mimeType: UI_MIME }));

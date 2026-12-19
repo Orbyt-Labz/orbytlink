@@ -64,7 +64,10 @@ it("offers the Google Analytics chart as an MCP App only once a property is conn
   expect((await before.listTools()).tools.map((t) => t.name)).not.toContain("orbytlink__analytics_chart");
   // The view itself is always readable, so a host can prefetch it.
   const { resources } = await before.listResources();
-  expect(resources).toEqual([expect.objectContaining({ uri: "ui://orbytlink/analytics-chart", mimeType: "text/html;profile=mcp-app" })]);
+  expect(resources).toEqual([
+    expect.objectContaining({ uri: "ui://orbytlink/analytics-chart", mimeType: "text/html;profile=mcp-app" }),
+    expect.objectContaining({ uri: "ui://orbytlink/app", mimeType: "text/html;profile=mcp-app" }),
+  ]);
 
   const start = await request("/api/channels/google-analytics/start", {});
   const state = new URL(start.data.url).searchParams.get("state");

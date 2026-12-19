@@ -1,3 +1,4 @@
+import { runFunction } from "./functions.js";
 import { READ_NAME } from "./hints.js";
 import { checkService, chargeService } from "./service-charges.js";
 import { MCP_CALL } from "./catalog.js";
@@ -335,6 +336,7 @@ async function callStep(store: Store, services: ServiceAdapters, identity: Ident
     if (r.isError) throw new Error(/^HTTP \d{3}/.test(text) ? text.slice(0, 300) : `Stored API returned an error: ${text.slice(0, 300)}`);
     return text.replace(/^HTTP \d{3}(?: \(response truncated\))?\n\n/, "");
   }
+  if (tool.startsWith("fn__")) return JSON.stringify((await runFunction(store, identity, tool.slice(4), args, "workflow")).result);
   if (tool.startsWith("workflow__")) {
     const nested = visibleWorkflowTools(store, identity).find((t) => t.name === tool);
     if (!nested) throw new Error(`Tool ${tool} is not available. Check that the workflow is enabled`);
@@ -354,6 +356,10 @@ async function callStep(store: Store, services: ServiceAdapters, identity: Ident
   if (safe?.isError) throw new Error(`${entry.connection.name} returned an error: ${textOf(safe).slice(0, 300)}`);
   return textOf(safe).slice(0, 100_000);
 }
+// The same call for an app's `tool` action (apps/connectors.ts), which runs outside a workflow run.
+export const callToolForApp = (store: Store, services: ServiceAdapters, identity: Identity, tool: string, args: Record<string, unknown>) =>
+  callStep(store, services, identity, tool, args, { deadline: Date.now() + 120_000, calls: 0, stack: [] });
+export { undelivered };
 function schemaFor(store: Store, identity: Identity, tool: string): Record<string, any> {
   if (tool === API_REQUEST_TOOL) return { query: { type: "object" }, body: {} };
   if (tool === AI_TOOL) return aiInputSchema.properties;

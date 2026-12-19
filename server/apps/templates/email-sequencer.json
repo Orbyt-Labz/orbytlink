@@ -1,0 +1,250 @@
+{
+  "key": "email-sequencer",
+  "name": "Email sequencer",
+  "description": "A series of emails sent from your Gmail, each after a delay, to a list of contacts. It stops for a contact who replies, bounces or unsubscribes, keeps to a daily limit, and threads follow-ups under the first email.",
+  "version": 1,
+  "consts": {
+    "finished": ["replied", "bounced", "unsubscribed", "stopped", "done", "failed"]
+  },
+  "settings": {
+    "connection": { "type": "connection", "connection": "gmail", "label": "Send from", "required": true, "description": "The Gmail connection the emails go out from" },
+    "steps": {
+      "type": "list",
+      "label": "Emails",
+      "min": 1,
+      "max": 10,
+      "required": true,
+      "description": "The emails in order. Use {{first_name}}, {{name}}, {{email}} or a contact field like {{company}}.",
+      "items": {
+        "subject": { "type": "string", "max": 200, "default": "", "description": "Required on the first email. Empty on a follow-up replies in the same thread." },
+        "body": { "type": "text", "min": 1, "max": 10000, "required": true, "description": "Plain text. An unsubscribe link is added at the end." },
+        "delayDays": { "type": "number", "min": 0, "max": 90, "default": 0, "description": "Days to wait after the previous email (first email: 0)" }
+      }
+    },
+    "dailyCap": { "type": "integer", "label": "Daily limit", "min": 1, "max": 500, "default": 50, "description": "Most emails per day from this sequence" },
+    "finalWaitDays": { "type": "number", "label": "Watch for replies after the last email (days)", "min": 0, "max": 30, "default": 3 }
+  },
+  "rules": [
+    { "check": "settings.steps[0].subject != ''", "path": "steps.0.subject", "message": "The first email needs a subject" }
+  ],
+  "start_rules": [
+    { "check": "count('contacts', {status: 'pending'}) + count('contacts', {status: 'active'}) > 0", "message": "Add contacts before starting the sequence" }
+  ],
+  "tables": {
+    "contacts": {
+      "label": "Contacts",
+      "unique": "email",
+      "unique_message": "already in this sequence",
+      "status": "status",
+      "max_rows": 100000,
+      "fields": {
+        "email": { "type": "email", "required": true },
+        "name": { "type": "string", "max": 120, "default": "" },
+        "fields": { "type": "map", "description": "Extra values for {{variables}}, e.g. {\"company\": \"Acme\"}" },
+        "status": { "type": "string", "input": false, "default": "pending" },
+        "step": { "type": "integer", "input": false, "default": 0, "label": "Emails sent" },
+        "thread_id": { "type": "string", "input": false },
+        "last_message_id": { "type": "string", "input": false },
+        "first_sent_at": { "type": "datetime", "input": false },
+        "last_sent_at": { "type": "datetime", "input": false },
+        "checked_at": { "type": "datetime", "input": false },
+        "note": { "type": "string", "input": false }
+      },
+      "skip": [
+        { "when": "lookup('suppressed', {email: row.email}) != null", "reason": "{{ lookup('suppressed', {email: row.email}).reason }}" }
+      ],
+      "warnings": [
+        {
+          "value": "filter(unique(flat(map(settings.steps, s => vars(s.subject + ' ' + s.body)))), v => !contains(['name', 'first_name', 'email'], v) && some(rows, r => !r.fields[v]))",
+          "when": "len(value) > 0",
+          "message": "Some contacts have no value for: {{ join(value, ', ') }}. Those parts of the email will be empty."
+        }
+      ]
+    },
+    "suppressed": {
+      "label": "Unsubscribed and bounced",
+      "scope": "workspace",
+      "unique": "email",
+      "fields": {
+        "email": { "type": "email", "required": true },
+        "reason": { "type": "string" }
+      }
+    }
+  },
+  "routines": {
+    "end": {
+      "params": ["status", "note"],
+      "steps": [
+        { "reload": true },
+        {
+          "if": "row != null && !contains(consts.finished, row.status)",
+          "then": [
+            { "update": { "set": { "status": "status", "note": "note" } } },
+            { "if": "status == 'bounced' || status == 'unsubscribed'", "then": [
+              { "insert": { "table": "suppressed", "values": { "email": "row.email", "reason": "status" }, "on_conflict": "ignore" } }
+            ] },
+            { "log": { "kind": "{{ status }}", "detail": "{{ note ?? row.email }}" } }
+          ]
+        },
+        { "finish": "status" }
+      ]
+    }
+  },
+  "workflows": {
+    "contact": {
+      "label": "One contact's emails",
+      "trigger": { "insert": "contacts", "when": "row.status == 'pending'" },
+      "signals": ["replied", "bounced", "unsubscribed", "stopped", "archived"],
+      "on_signal": [
+        { "call": "end", "with": { "status": "signal == 'archived' ? 'stopped' : signal", "note": "signal == 'archived' ? 'The sequence was archived' : null" } }
+      ],
+      "steps": [
+        { "if": "row.status == 'pending'", "then": [{ "update": { "set": { "status": "'active'" } } }] },
+        {
+          "loop": [
+            { "reload": true },
+            { "if": "row == null || contains(consts.finished, row.status)", "then": [{ "finish": null }] },
+            { "if": "lookup('suppressed', {email: row.email}) != null", "then": [{ "call": "end", "with": { "status": "'unsubscribed'" } }] },
+            {
+              "if": "row.thread_id != null",
+              "then": [
+                { "action": "gmail.thread", "args": { "connection": "settings.connection", "threadId": "row.thread_id", "after": "row.first_sent_at ?? 0" }, "as": "thread" },
+                { "if": "thread.bounced", "then": [{ "call": "end", "with": { "status": "'bounced'" } }] },
+                { "if": "thread.replied", "then": [{ "call": "end", "with": { "status": "'replied'" } }] }
+              ]
+            },
+            { "if": "row.step >= len(settings.steps)", "then": [{ "call": "end", "with": { "status": "'done'" } }] },
+            {
+              "set": {
+                "email": "settings.steps[row.step]",
+                "values": "merge(row.fields, {email: row.email, name: row.name, first_name: first_word(row.name)})"
+              }
+            },
+            { "quota": { "name": "daily", "limit": "settings.dailyCap", "per": "day", "message": "Daily limit of {{ settings.dailyCap }} emails reached" } },
+            {
+              "action": "gmail.send",
+              "label": "Email {{ row.step + 1 }}",
+              "args": {
+                "connection": "settings.connection",
+                "to": "row.email",
+                "toName": "row.name",
+                "subject": "render(email.subject != '' ? email.subject : 'Re: ' + settings.steps[0].subject, values)",
+                "text": "render(email.body, values)",
+                "threadId": "row.step > 0 ? row.thread_id : null",
+                "inReplyTo": "row.step > 0 ? row.last_message_id : null",
+                "unsubscribeUrl": "link('unsubscribe')"
+              },
+              "as": "sent",
+              "catch": true
+            },
+            { "if": "sent.error != null", "then": [{ "call": "end", "with": { "status": "'failed'", "note": "sent.error" } }] },
+            {
+              "update": {
+                "set": {
+                  "step": "row.step + 1",
+                  "thread_id": "row.thread_id ?? sent.threadId",
+                  "last_message_id": "sent.messageId",
+                  "first_sent_at": "row.first_sent_at ?? now()",
+                  "last_sent_at": "now()"
+                }
+              }
+            },
+            { "log": { "kind": "sent", "detail": "Email {{ row.step + 1 }} to {{ row.email }}" } },
+            { "reload": true },
+            { "wait": { "for": "days(row.step < len(settings.steps) ? settings.steps[row.step].delayDays : settings.finalWaitDays)" } }
+          ]
+        }
+      ]
+    },
+    "check_replies": {
+      "label": "Reply and bounce check",
+      "description": "Looks at the threads of contacts waiting for their next email, oldest-checked first, and stops the ones who replied or bounced.",
+      "trigger": { "every": 5, "when_paused": true },
+      "steps": [
+        { "query": { "table": "contacts", "where": { "status": "'active'" }, "filter": "item.thread_id != null", "order": "checked_at", "limit": 200 }, "as": "waiting" },
+        { "set": { "found": "0" } },
+        {
+          "for_each": "waiting",
+          "as": "c",
+          "do": [
+            { "update": { "row": "c.id", "set": { "checked_at": "now()" } } },
+            { "action": "gmail.thread", "args": { "connection": "settings.connection", "threadId": "c.thread_id", "after": "c.first_sent_at ?? 0" }, "as": "t", "catch": true, "on_hold": "skip" },
+            {
+              "if": "t.bounced || t.replied",
+              "then": [
+                { "set": { "found": "found + 1" } },
+                { "signal": { "workflow": "contact", "row": "c.id", "signal": "t.bounced ? 'bounced' : 'replied'" } }
+              ]
+            }
+          ]
+        },
+        { "finish": "{checked: len(waiting), found: found}" }
+      ]
+    }
+  },
+  "commands": {
+    "stop": {
+      "table": "contacts",
+      "label": "Stop",
+      "description": "Send this contact nothing more",
+      "steps": [
+        { "if": "contains(consts.finished, row.status)", "then": [{ "finish": "row.status" }] },
+        {
+          "if": "row.status == 'pending'",
+          "then": [
+            { "update": { "set": { "status": "'stopped'", "note": "'Stopped by a person'" } } },
+            { "log": { "kind": "stopped", "detail": "{{ row.email }}" } },
+            { "finish": "'stopped'" }
+          ]
+        },
+        { "signal": { "workflow": "contact", "signal": "'stopped'" } },
+        { "finish": "'stopping'" }
+      ]
+    }
+  },
+  "links": {
+    "unsubscribe": {
+      "table": "contacts",
+      "title": "Unsubscribe",
+      "confirm": "Stop getting these emails?",
+      "button": "Unsubscribe",
+      "done": "You're unsubscribed. You won't get more of these emails.",
+      "done_when": "row.status == 'unsubscribed'",
+      "steps": [
+        { "insert": { "table": "suppressed", "values": { "email": "row.email", "reason": "'unsubscribed'" }, "on_conflict": "ignore" } },
+        {
+          "if": "row.status == 'active' && running()",
+          "then": [{ "signal": { "workflow": "contact", "signal": "'unsubscribed'" } }],
+          "else": [
+            { "if": "!contains(consts.finished, row.status)", "then": [
+              { "update": { "set": { "status": "'unsubscribed'" } } },
+              { "log": { "kind": "unsubscribed", "detail": "{{ row.email }}" } }
+            ] }
+          ]
+        }
+      ]
+    }
+  },
+  "summary": {
+    "emailsSent": "count_events('sent')"
+  },
+  "views": [
+    { "type": "stats", "table": "contacts", "by": "status", "items": [{ "label": "Emails sent", "value": "count_events('sent')" }] },
+    {
+      "type": "table",
+      "table": "contacts",
+      "label": "Contacts",
+      "add": true,
+      "commands": ["stop"],
+      "columns": [
+        { "field": "email", "label": "Email" },
+        { "field": "name", "label": "Name" },
+        { "field": "status", "label": "Status" },
+        { "field": "step", "label": "Emails sent" },
+        { "value": "row.last_sent_at ? date(row.last_sent_at) : ''", "label": "Last sent" },
+        { "field": "note", "label": "Note" }
+      ]
+    },
+    { "type": "log", "label": "Activity" }
+  ]
+}

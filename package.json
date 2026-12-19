@@ -21,6 +21,7 @@
     "blog:publish": "node scripts/publish-blog.mjs"
   },
   "dependencies": {
+    "@dbos-inc/dbos-sdk": "5.7.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ajv": "8.20.0",
     "eventemitter3": "https://registry.npmjs.org/eventemitter3/-/eventemitter3-5.0.4.tgz",
@@ -37,6 +38,7 @@
     "passport-local": "https://registry.npmjs.org/passport-local/-/passport-local-1.0.0.tgz",
     "passport-strategy": "https://registry.npmjs.org/passport-strategy/-/passport-strategy-1.0.0.tgz",
     "pause": "https://registry.npmjs.org/pause/-/pause-0.0.1.tgz",
+    "quickjs-emscripten": "0.32.0",
     "random-bytes": "https://registry.npmjs.org/random-bytes/-/random-bytes-1.0.0.tgz",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -54,6 +56,7 @@
     "@types/node": "26.6.5",
     "@types/passport": "https://registry.npmjs.org/@types/passport/-/passport-1.0.17.tgz",
     "@types/passport-strategy": "https://registry.npmjs.org/@types/passport-strategy/-/passport-strategy-0.2.38.tgz",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/whatwg-mimetype": "https://registry.npmjs.org/@types/whatwg-mimetype/-/whatwg-mimetype-3.0.2.tgz",
@@ -61,6 +64,7 @@
     "@vitejs/plugin-react": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-6.0.2.tgz",
     "eslint": "9.39.1",
     "happy-dom": "https://registry.npmjs.org/happy-dom/-/happy-dom-20.8.9.tgz",
+    "pg": "8.23.1",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.60.1",

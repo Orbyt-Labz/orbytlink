@@ -35,6 +35,10 @@ import { clearCache, forgetState, forgetWorkflowData, listState, stepLogs } from
 import { continueRun, forgetResults, initializeWorkflows, lastResult, listedFor, manageable, resumeWorkflow, runWorkflow, saveWorkflow, unschedule, visibleTo } from "./workflows.js";
 import { apiCall, apiSchema, fetchDocs, fetchLogo, ingestDocs, publicApi } from "./apis.js";
 import { channelSummary } from "./social.js";
+import { configureAppRoutes, configurePublicAppRoutes } from "./apps/http.js";
+import { configureApps } from "./apps/runtime.js";
+import { initAppTables } from "./apps/store.js";
+import { configureFunctionRoutes } from "./functions.js";
 import {
   connectionSchema,
   settingsSchema,
@@ -124,12 +128,12 @@ export function createApp(
   const emailAuth = configureEmailAuth(app, store);
   // Agents sign in to /mcp with OAuth; registered before the session check below on purpose.
   const mcpOAuth = configureMcpOAuth(app, store);
+  // A harmless sample MCP server for directory reviewers; off unless DEMO_NOTES_TOKEN is set.
+  configureDemoNotes(app);
   initializeLibrary(store);
   ensureCatalog(store);
   initializeWorkflows(store);
   const oauthKey = derive(store, "orbytlink:oauth:v1");
-  // A harmless sample MCP server for directory reviewers; off unless DEMO_NOTES_TOKEN is set.
-  configureDemoNotes(app);
   configureOAuthCallback(
     app,
     store,
@@ -173,6 +177,11 @@ export function createApp(
   });
   // The "Your browser" extension signs in with a pairing code, then its own device token.
   configureDevices(app, store, rateLimit({ windowMs: 60000, limit: 90 }));
+  // Apps (apps/): their tables, the runtime's store and services, and the public links (unsubscribe)
+  // and webhooks they publish.
+  initAppTables(store);
+  configureApps({ store, services });
+  configurePublicAppRoutes(app, store, rateLimit({ windowMs: 60000, limit: 30 }));
   async function verify(token: string): Promise<Identity> {
     let payload;
     try {
@@ -257,6 +266,8 @@ export function createApp(
       next();
     };
   configureOAuthRoutes(app, store, oauthKey, permit);
+  configureAppRoutes(app, store, permit);
+  configureFunctionRoutes(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(
