@@ -20,6 +20,7 @@ import {
   Eye,
   EyeOff,
   BookOpen,
+  FileText,
   Folder,
   KeyRound,
   LayoutGrid,
@@ -53,6 +54,8 @@ import { FlowDiagram, type Describe, type StepNote } from "./workflow-flow";
 import { argSource, describeSchedule, ResultView, RunFields, StepOptions, stepChanges, WorkflowSettings } from "./workflow-ui";
 import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
+import { DocPage, docFromPath } from "./doc-page";
+import { DocsPage, openDoc } from "./docs-list";
 import { SkillEditor } from "./skill-editor";
 import { googleSignInUrl, signupSource } from "./signup-source";
 import { apiCategories, apiPresets, type ApiPreset } from "./api-presets";
@@ -67,6 +70,7 @@ const nav = [
   ["Catalog", LayoutGrid],
   ["Skills", BookOpen],
   ["Workflows", Workflow],
+  ["Docs", FileText],
   ["Connect agents", Zap],
   ["Team", Users],
   ["Activity", Activity],
@@ -283,7 +287,9 @@ export function App() {
     [freshToken, setFreshToken] = useState<Data | null>(null),
     [authorizeId, setAuthorizeId] = useState<string | null>(pendingAuthorize),
     // Which agent is asking, readable before sign-in; an expired request carries an error instead.
-    [authorizeInfo, setAuthorizeInfo] = useState<Data | null>(null);
+    [authorizeInfo, setAuthorizeInfo] = useState<Data | null>(null),
+    // A doc opened by its link (/d/<id>), kept across sign-in.
+    [docId] = useState<string | null>(docFromPath);
   const refresh = async () => {
     try {
       // Defaults keep the console usable against an older server that lacks newer fields.
@@ -531,7 +537,7 @@ export function App() {
           )
         }
         clearError={() => setError("")}
-        notice={authorizeInfo?.client ? `Sign in to connect ${authorizeInfo.client} to OrbytLink.` : undefined}
+        notice={authorizeInfo?.client ? `Sign in to connect ${authorizeInfo.client} to OrbytLink.` : docId ? "Sign in to open the doc shared with you. Use the email address it was shared with." : undefined}
         dark={dark(appearance)}
         onToggleTheme={() => changeTheme(dark(appearance) ? "light" : "dark")}
       />
@@ -556,6 +562,19 @@ export function App() {
         }}
         onSignOut={() => act(() => api("/session/logout", {}), "Signed out")}
       />
+    );
+  if (docId)
+    return (
+      <>
+        <DocPage id={docId} state={state} call={api} Modal={Modal} notify={setToast} onSignOut={() => act(() => api("/session/logout", {}), "Signed out")} />
+        {toast && (
+          <div className="toast" role="status">
+            <Check size={17} />
+            {toast}
+            <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast("")}><X size={14} /></button>
+          </div>
+        )}
+      </>
     );
   // /admin is the operator's portal; anyone else is sent back to the console.
   if (location.pathname.startsWith("/admin")) {
@@ -650,6 +669,7 @@ export function App() {
                   Catalog: "Apps, tools and AI models, ready to connect.",
                   Skills: "Instructions your agents follow for specific tasks.",
                   Workflows: "Multi-step tasks across your apps, run in one go.",
+                  Docs: "Docs you and your agents write. Private until you share them.",
                   "Connect agents": "Connect Claude, Codex, Cursor and any other MCP client to every app in this gateway.",
                   Team: s.org ? `Members of ${s.org.name}.` : "Share your apps with teammates.",
                   Activity: "Tool calls and changes.",
@@ -661,6 +681,7 @@ export function App() {
               {title === "Connections" && canConfigure && <button className="primary" onClick={() => setDialog({ type: "add-choice" })}><Plus size={16} /> Add connection</button>}
               {title === "Skills" && s.identity.permissions.includes("call") && <button className="primary" onClick={() => setDialog({ type: "skill-editor", data: {} })}><Plus size={16} /> New skill</button>}
               {title === "Workflows" && s.identity.permissions.includes("call") && <button className="primary" onClick={() => setDialog({ type: "workflow", data: { draft: blankWorkflow(canConfigure) } })}><Plus size={16} /> New workflow</button>}
+              {title === "Docs" && s.identity.email && <button className="primary" disabled={busy} onClick={() => act(async () => { const d = await api("/docs", { title: "Untitled", content: "" }); openDoc(d.id, true); }, "", false)}><Plus size={16} /> New doc</button>}
               {title === "Team" && s.org && isAdmin && <button className="primary" onClick={() => setDialog({ type: "invite" })}><Plus size={16} /> Invite member</button>}
               
             </div>
@@ -777,6 +798,7 @@ export function App() {
               notify={setToast}
             />
           )}
+          {title === "Docs" && <DocsPage state={s} call={api} />}
           {title === "Team" && (
             <TeamPage state={s} busy={busy} isAdmin={isAdmin} onDialog={setDialog} onRole={(m: Data, role: string) => act(() => api(`/org/members/${m.id}`, { role }, "PUT"), "Role updated", false)} onRevokeInvite={(i: Data) => act(() => api(`/org/invites/${i.id}`, {}, "DELETE"), "Invite revoked", false)} onResendInvite={(i: Data) => act(async () => { const invite = await api(`/org/invites/${i.id}/resend`, {}); if (!invite.emailed) setDialog({ type: "invite-link", data: invite }); return { toast: invite.emailed ? `Invite resent to ${invite.email}` : "Invite link renewed" }; }, "Invite resent", false)} />
           )}

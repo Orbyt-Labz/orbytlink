@@ -48,3 +48,24 @@ The link works once and expires in ${days} days. If you weren't expecting this, 
 </td></tr></table></body></html>`;
   return { to, subject, text, html };
 }
+export function docShareMail({ to, sharer, title, role, link }: { to: string; sharer: string; title: string; role: "view" | "edit"; link: string }): Mail {
+  const can = role === "edit" ? "view and edit" : "view";
+  const subject = `${sharer} shared “${title}” with you`;
+  const text = `${sharer} shared the doc “${title}” with you on OrbytLink. You can ${can} it.
+
+Open it: ${link}
+
+Sign in to OrbytLink with this email address (${to}) to open it, or create a free account with it.`;
+  const html = `<!doctype html><html><body style="margin:0;padding:32px 16px;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0a0a0a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e5e5e5;border-radius:8px">
+<tr><td style="padding:32px">
+<p style="margin:0 0 16px;font-size:14px;font-weight:600">OrbytLink</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:24px"><strong>${escape(sharer)}</strong> shared <strong>${escape(title)}</strong> with you. You can ${can} it.</p>
+<p style="margin:0 0 24px;font-size:14px;line-height:20px;color:#737373">Sign in to OrbytLink with this email address to open it, or create a free account with it.</p>
+<a href="${escape(link)}" style="display:inline-block;padding:10px 16px;background:#0a0a0a;color:#ffffff;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none">Open doc</a>
+</td></tr></table>
+<p style="margin:16px 0 0;font-size:12px;color:#a3a3a3">${escape(to)}</p>
+</td></tr></table></body></html>`;
+  return { to, subject, text, html };
+}

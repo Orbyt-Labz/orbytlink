@@ -31,6 +31,7 @@ import { origin } from "./mcp-oauth.js";
 import { ANALYTICS_TOOL, analyticsAccounts, analyticsTool, readUiResource, runAnalytics, uiResources } from "./mcp-apps.js";
 import { appTools, callAppTool } from "./apps/tools.js";
 import { callFunctionTool, functionTools } from "./functions.js";
+import { callDocTool, docTools } from "./docs/tools.js";
 import { aiTool, callAiTool } from "./ai-media.js";
 import { hinted } from "./hints.js";
 
@@ -653,6 +654,7 @@ function ownTools(store: Store, w: string, identity: Identity) {
   tools.push(connectTool);
   tools.push(...appTools(store, identity));
   tools.push(...functionTools(store, identity));
+  tools.push(...docTools(identity));
   const apis = enabledApis(store, w);
   if (apis.length) {
     const list = apis.map(({ slug, api }) => `- ${slug}: ${api.name}${api.description ? ` (${api.description})` : ""}, ${api.access === "write" ? "read and write" : "read only"}`).join("\n");
@@ -893,7 +895,7 @@ function fallbackText(workflow: Row, outcome: RunOutcome) {
 async function callOwnTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   const w = identity.workspace;
   if (name === "orbytlink__find_skills") return findSkills(store, identity, args);
-  const appResult = (await callAppTool(store, identity, name, args)) ?? (await callFunctionTool(store, identity, name, args));
+  const appResult = (await callAppTool(store, identity, name, args)) ?? (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args));
   if (appResult) return appResult;
   if (name === ANALYTICS_TOOL) {
     const accounts = analyticsAccounts(enabledApis(store, w));

@@ -39,6 +39,8 @@ import { configureAppRoutes, configurePublicAppRoutes } from "./apps/http.js";
 import { configureApps } from "./apps/runtime.js";
 import { initAppTables } from "./apps/store.js";
 import { configureFunctionRoutes } from "./functions.js";
+import { initDocTables } from "./docs/service.js";
+import { configureDocRoutes } from "./docs/tools.js";
 import {
   connectionSchema,
   settingsSchema,
@@ -180,6 +182,7 @@ export function createApp(
   // Apps (apps/): their tables, the runtime's store and services, and the public links (unsubscribe)
   // and webhooks they publish.
   initAppTables(store);
+  initDocTables(store);
   configureApps({ store, services });
   configurePublicAppRoutes(app, store, rateLimit({ windowMs: 60000, limit: 30 }));
   async function verify(token: string): Promise<Identity> {
@@ -268,6 +271,8 @@ export function createApp(
   configureOAuthRoutes(app, store, oauthKey, permit);
   configureAppRoutes(app, store, permit);
   configureFunctionRoutes(app, store, permit);
+  // Docs: the shared page /d/<id> and its editor (docs/). Access is per person, checked in docs/service.ts.
+  configureDocRoutes(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(

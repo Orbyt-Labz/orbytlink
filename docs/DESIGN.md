@@ -173,3 +173,12 @@ sign-in card (`.auth`, `.consent-card`): logo, 30px "Connect {agent}", one grey 
 is signed in, the Default workspace and App tools selects (with an "Only this workspace" checkbox when
 the person has more than one workspace), an info row naming where they return, and
 Cancel / Allow side by side. No sidebar: it is a step in the agent's flow, not a console page.
+
+## 9. Exception: shared doc page
+
+A doc opened by its link (`/d/<id>`, `src/doc-page.tsx`) is a reading page for anyone it is
+shared with, many of whom never use the console, so it has no sidebar. One sticky bar holds the
+logo (back to OrbytLink), the title with a 12px grey meta line, icon buttons (history, download,
+copy link), and Edit (secondary) / Share (primary). Below it, the doc in a 720px reading column
+with a 200px "On this page" outline on wide screens. Doc text is content, not UI: 16px body,
+h1 30px, h2 20px, h3 16px, h4 14px, code 14px. Share and History are ordinary modals.
