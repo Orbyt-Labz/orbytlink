@@ -39,13 +39,16 @@ const resources = [
     title: "OrbytLink doc",
     description: "A doc kept in OrbytLink: read it, open it beside the chat, and edit it.",
     html: DOC_HTML,
+    // Claude opens a doc in its side panel, as it does its own artifacts (where the panel is on).
+    preferredDisplayMode: "fullscreen",
   },
 ];
 export const uiResources = () => resources.map(({ uri, name, title, description }) => ({ uri, name, title, description, mimeType: UI_MIME }));
 export function readUiResource(uri: string) {
   const r = resources.find((x) => x.uri === uri);
   if (!r) return undefined;
-  return { contents: [{ uri: r.uri, mimeType: UI_MIME, text: r.html, _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } } }] };
+  const ui = { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] }, ...("preferredDisplayMode" in r ? { preferredDisplayMode: r.preferredDisplayMode } : {}) };
+  return { contents: [{ uri: r.uri, mimeType: UI_MIME, text: r.html, _meta: { ui } }] };
 }
 
 // ── Google Analytics chart ───────────────────────────────────────────────────

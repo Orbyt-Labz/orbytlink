@@ -209,7 +209,7 @@ export function DocPage({ id, state: s, call, Modal, notify, onSignOut }: { id: 
             }}
             autoFocus
           />
-          <small className="docpage-hint">Markdown: # headings, **bold**, - lists, | tables |, &gt; [!NOTE] callouts. ⌘S saves.</small>
+          <small className="docpage-hint">Markdown: # headings, **bold**, - lists, | tables |, &gt; [!NOTE] callouts, ```chart blocks. ⌘S saves.</small>
         </main>
       ) : (
         <main className="docpage-main">

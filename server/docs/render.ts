@@ -6,7 +6,8 @@
 // Supported: # headings (1–4), paragraphs, **bold**, *italic*, ~~strike~~, `code`, [links](url),
 // ![images](https://…), - and 1. lists (nested by indent, - [ ] / - [x] tasks), > quotes,
 // > [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION] callouts, ``` code blocks,
-// | tables | with :--: alignment, and --- rules.
+// | tables | with :--: alignment, --- rules, and ```chart blocks (chart.ts).
+import { chartHtml } from "./chart.js";
 
 export type Heading = { level: number; text: string; id: string };
 
@@ -102,7 +103,8 @@ export function render(markdown: string): { html: string; headings: Heading[] } 
       const code: string[] = [];
       for (i++; i < lines.length && !/^```\s*$/.test(lines[i]); i++) code.push(lines[i]);
       i++;
-      out.push(`<pre${fence[1] ? ` data-lang="${esc(fence[1])}"` : ""}><code>${esc(code.join("\n"))}</code></pre>`);
+      if (fence[1].toLowerCase() === "chart") out.push(chartHtml(code.join("\n")));
+      else out.push(`<pre${fence[1] ? ` data-lang="${esc(fence[1])}"` : ""}><code>${esc(code.join("\n"))}</code></pre>`);
     } else if (/^#{1,4}\s/.test(l)) {
       const level = l.indexOf(" ");
       const text = l.slice(level + 1).replace(/\s+#+\s*$/, "").trim();

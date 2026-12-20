@@ -5,6 +5,39 @@ import { createApp } from "../server/app";
 import { render } from "../server/docs/render";
 import { inject } from "./inject";
 
+describe("charts in docs", () => {
+  const chart = (spec: unknown) => render("```chart\n" + (typeof spec === "string" ? spec : JSON.stringify(spec)) + "\n```").html;
+  it("draws bar, line, area and pie charts as SVG with exact values to hover and a data table", () => {
+    const bar = chart({ type: "bar", title: "MRR", x: ["Jan", "Feb"], series: [{ name: "MRR", values: [1200, 1800] }], prefix: "$" });
+    expect(bar).toContain('<figure class="chart"><figcaption>MRR</figcaption><svg');
+    expect(bar.match(/<path class="s1"/g)).toHaveLength(2);
+    expect(bar).toContain("<title>Feb · MRR: $1,800</title>");
+    expect(bar).toContain("<summary>Data</summary>");
+    // One series: no legend. Two bar series: a legend.
+    expect(bar).not.toContain("chart-legend");
+    expect(chart({ type: "bar", x: ["a"], series: [{ name: "A", values: [1] }, { name: "B", values: [2] }], stacked: true })).toContain("chart-legend");
+    // Lines with up to four series are named at their ends instead.
+    const line = chart({ type: "line", x: ["a", "b", "c"], series: [{ name: "Paid", values: [1, null, 3] }, { name: "Free", values: [2, 2, 2] }] });
+    expect(line).toContain('<text class="end"');
+    expect(line).not.toContain("chart-legend");
+    expect(line).toMatch(/class="s1 line" d="M[\d.,]+M[\d.,]+"/);
+    expect(chart({ type: "area", x: ["a", "b"], series: [{ name: "A", values: [1, 2] }] })).toContain('class="s1 area"');
+    const pie = chart({ type: "pie", x: ["Card", "UPI"], series: [{ name: "Payments", values: [3, 1] }] });
+    expect(pie).toContain("<title>Card: 3 (75%)</title>");
+    expect(pie).toContain("chart-legend");
+  });
+  it("escapes chart text and explains a chart it can't draw", () => {
+    const evil = chart({ type: "bar", title: "<script>x</script>", x: ['<img src=x onerror="a">'], series: [{ name: "a&b", values: [1] }] });
+    expect(evil).not.toContain("<script>");
+    expect(evil).not.toContain("<img");
+    expect(evil).toContain("&lt;script&gt;");
+    expect(chart("{not json")).toContain("This chart couldn't be drawn:</strong> it isn&#39;t valid JSON");
+    expect(chart({ type: "bar", x: ["a", "b"], series: [{ name: "A", values: [1] }] })).toContain("one value per x label");
+    expect(chart({ type: "pie", x: ["a"], series: [{ name: "A", values: [-1] }] })).toContain("can&#39;t show negative values");
+    expect(chart({ type: "bar", x: ["a"], series: [{ name: "A", values: [1] }], onclick: "x" })).toContain("couldn't be drawn");
+  });
+});
+
 describe("the doc renderer", () => {
   it("turns Markdown into HTML", () => {
     const { html, headings } = render(
@@ -131,7 +164,10 @@ describe("docs", () => {
     expect(made.structuredContent).toMatchObject({ title: "Launch plan", version: 1, role: "owner", owner: "ann@example.invalid" });
     expect(made.structuredContent.html).toContain("<strong>Friday</strong>");
     expect(made.structuredContent.link).toMatch(/\/d\/[A-Za-z0-9_-]{16}$/);
-    expect(made.text).toContain("The user sees the doc beside the chat");
+    expect(made.text).toContain("shown to the user beside the chat");
+    // Claude is asked to open it in its side panel, and never to copy it into an artifact.
+    expect(view.contents[0]._meta.ui.preferredDisplayMode).toBe("fullscreen");
+    expect(made.text).toContain("never copy it into an artifact");
     // The agent is told the facts, not the whole doc again.
     expect(made.text).not.toContain("Ship it");
   });

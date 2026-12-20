@@ -208,6 +208,8 @@ export function gatewayServer(
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: allowed ? uiResources() : [] }));
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const found = allowed ? readUiResource(request.params.uri) : undefined;
+    // One line per view an agent loads, to tell whether a host shows MCP Apps at all.
+    console.log(`MCP view ${found ? "served" : "refused"}: ${String(request.params.uri).slice(0, 80)}`);
     if (!found) throw new Error("Unknown resource");
     return found;
   });

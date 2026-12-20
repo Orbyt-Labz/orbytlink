@@ -23,7 +23,9 @@ const DOC_TOOLS = [DOC_CREATE, DOC_OPEN, DOC_READ, DOC_EDIT, DOC_LIST, DOC_SHARE
 const uiMeta = { ui: { resourceUri: DOC_UI }, "ui/resourceUri": DOC_UI };
 const docRef = { type: "string", description: "The doc's id or its link" };
 const FORMAT =
-  "Markdown: # headings (up to ####), **bold**, *italic*, ~~strike~~, `code`, [links](https://…), ![images](https://…), - and 1. lists (indent to nest; - [ ] tasks), > quotes, > [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION] callouts, ``` code blocks, | tables | (with |:--:| alignment) and --- rules.";
+  "Markdown: # headings (up to ####), **bold**, *italic*, ~~strike~~, `code`, [links](https://…), ![images](https://…), - and 1. lists (indent to nest; - [ ] tasks), > quotes, > [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION] callouts, ``` code blocks, | tables | (with |:--:| alignment), --- rules, and charts: a ```chart block holding JSON such as {\"type\":\"bar\",\"title\":\"MRR\",\"x\":[\"Jan\",\"Feb\"],\"series\":[{\"name\":\"MRR\",\"values\":[1200,1800]}],\"prefix\":\"$\"} (type bar, line, area or pie; bar takes stacked and horizontal; up to 8 series, one value per x label, null for a gap; optional suffix and yLabel).";
+// The doc lives in OrbytLink: an agent edits it there and never makes a copy of it elsewhere.
+const KEEP = "The doc lives in OrbytLink: change it with orbytlink__doc_edit, and never copy it into an artifact, canvas or another document. If the user can't see it beside the chat, give them its link, which opens it to read and edit.";
 
 export function docTools(identity: Identity) {
   if (!identity.email || !identity.permissions.includes("call")) return [];
@@ -31,7 +33,7 @@ export function docTools(identity: Identity) {
     {
       name: DOC_CREATE,
       title: "Create a doc",
-      description: `Create a doc in OrbytLink: a page the user keeps, edits with you, and shares by link with named people. Use it when the user asks for a doc, report, plan, brief or notes to keep or share. ${FORMAT} The user sees it beside the chat; give them its link.`,
+      description: `Create a doc in OrbytLink: a page the user keeps, edits with you, and shares by link with named people. Use it when the user asks for a doc, report, plan, brief or notes to keep or share. ${FORMAT} The user sees it beside the chat; give them its link. Use this instead of an artifact when the user wants the doc in OrbytLink, and don't make an artifact of it as well.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -46,7 +48,7 @@ export function docTools(identity: Identity) {
     {
       name: DOC_OPEN,
       title: "Show a doc",
-      description: "Show a doc to the user beside the chat. Use orbytlink__doc_read to read its text yourself.",
+      description: "Show a doc to the user beside the chat, where they can read and edit it. Use this when the user asks to open or see a doc, never an artifact copy. Use orbytlink__doc_read to read its text yourself.",
       inputSchema: { type: "object", properties: { doc: docRef, version: { type: "integer", description: "Optional: an earlier version to show" } }, required: ["doc"] },
       annotations: { readOnlyHint: true },
       _meta: uiMeta,
@@ -126,7 +128,7 @@ const json = (v: unknown) => text(JSON.stringify(v, null, 1));
 function shown(d: ReturnType<typeof readDoc>, what: string) {
   const { html: _h, content, headings: _x, ...facts } = d;
   return {
-    content: [{ type: "text" as const, text: `${what} The user sees the doc beside the chat. ${JSON.stringify({ ...facts, characters: content.length })}` }],
+    content: [{ type: "text" as const, text: `${what} It is shown to the user beside the chat. ${KEEP} ${JSON.stringify({ ...facts, characters: content.length })}` }],
     structuredContent: d,
     _meta: uiMeta,
   };

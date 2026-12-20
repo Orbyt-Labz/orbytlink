@@ -47,6 +47,9 @@ button.primary { background: var(--text); color: var(--surface); border-color: v
 button:disabled { opacity: .5; cursor: default; }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 20px 16px 28px; }
 body.full .page { grid-template-columns: minmax(0, 720px) 200px; justify-content: center; padding: 32px 24px 48px; }
+/* No outline to show, or a side panel too narrow for one: the doc takes the whole width. */
+body.full.no-outline .page { grid-template-columns: minmax(0, 720px); }
+@media (max-width: 760px) { body.full .page { grid-template-columns: minmax(0, 1fr); padding: 24px 16px 40px; } body.full .outline { display: none; } }
 body:not(.full) .doc { max-height: 420px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
 body:not(.full).short .doc { max-height: none; -webkit-mask-image: none; mask-image: none; }
 .outline { display: none; }
@@ -71,6 +74,38 @@ body.full .outline { display: block; position: sticky; top: 72px; align-self: st
 .doc pre { background: var(--surface-2); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
 .doc pre code { background: none; padding: 0; }
 .doc blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--text-2); }
+/* Charts in docs (server/docs/chart.ts). Series colours in a fixed, colour-blind-safe order. */
+.doc .chart { margin: 0 0 16px; --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647; }
+:root[data-theme="dark"] .doc .chart { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; }
+.doc .chart figcaption { font-weight: 600; margin-bottom: 8px; }
+.doc .chart svg { display: block; width: 100%; max-width: 600px; height: auto; overflow: visible; font-size: 13px; }
+.doc .chart svg text { fill: var(--text-2); }
+.doc .chart svg text.end, .doc .chart svg text.total { fill: currentColor; font-weight: 500; }
+.doc .chart svg text.total { font-size: 20px; }
+.doc .chart .grid { stroke: var(--border); stroke-width: 1; }
+.doc .chart .grid.zero { stroke: var(--text-2); }
+.doc .chart path.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.doc .chart .area { fill-opacity: .85; stroke: none; }
+.doc .chart .dot { stroke: var(--surface); stroke-width: 2; }
+.doc .chart .slice { stroke: var(--surface); stroke-width: 2; }
+.doc .chart .hit { fill: transparent; }
+.doc .chart .hit:hover { fill: var(--border); fill-opacity: .35; }
+.doc .chart path:not(.line):not(.area):hover { opacity: .8; }
+.doc .chart .s1 { fill: var(--s1); } .doc .chart .line.s1 { stroke: var(--s1); } .doc .chart-legend .s1 { background: var(--s1); }
+.doc .chart .s2 { fill: var(--s2); } .doc .chart .line.s2 { stroke: var(--s2); } .doc .chart-legend .s2 { background: var(--s2); }
+.doc .chart .s3 { fill: var(--s3); } .doc .chart .line.s3 { stroke: var(--s3); } .doc .chart-legend .s3 { background: var(--s3); }
+.doc .chart .s4 { fill: var(--s4); } .doc .chart .line.s4 { stroke: var(--s4); } .doc .chart-legend .s4 { background: var(--s4); }
+.doc .chart .s5 { fill: var(--s5); } .doc .chart .line.s5 { stroke: var(--s5); } .doc .chart-legend .s5 { background: var(--s5); }
+.doc .chart .s6 { fill: var(--s6); } .doc .chart .line.s6 { stroke: var(--s6); } .doc .chart-legend .s6 { background: var(--s6); }
+.doc .chart .s7 { fill: var(--s7); } .doc .chart .line.s7 { stroke: var(--s7); } .doc .chart-legend .s7 { background: var(--s7); }
+.doc .chart .s8 { fill: var(--s8); } .doc .chart .line.s8 { stroke: var(--s8); } .doc .chart-legend .s8 { background: var(--s8); }
+.doc .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 12px; color: var(--text-2); }
+.doc .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.doc .chart-legend i { width: 10px; height: 10px; border-radius: 2px; }
+.doc .chart-data { margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.doc .chart-data summary { cursor: pointer; width: max-content; }
+.doc .chart-data .table { margin-top: 8px; }
+.doc .chart-error { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
 .doc hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
 .doc .table { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
@@ -183,6 +218,7 @@ body.full textarea { min-height: 70vh; }
       var t = document.createElement("p"); t.textContent = "On this page"; nav.appendChild(t);
       hs.forEach(function (h) { var a = document.createElement("a"); a.href = "#" + h.id; a.className = "l" + h.level; a.textContent = h.text; nav.appendChild(a); });
     }
+    document.body.classList.toggle("no-outline", hs.length < 2);
     document.body.classList.toggle("short", $("doc").scrollHeight < 440);
     drawButtons();
     reportSize();
