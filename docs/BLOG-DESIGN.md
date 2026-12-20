@@ -153,6 +153,8 @@ A single script, `scripts/build-blog.mjs` (no framework, no client JS), reads `l
 5. Add the blog's post list to `landing/llms.txt` under a “Blog” heading (title, URL, one-line summary).
 6. Fail the build on: missing front-matter field, duplicate slug, summary over 160 characters, image without alt text, broken internal link, or more than one `h1`.
 
+Images go in `landing/blog-src/images/` (PNG, JPEG, WebP or GIF), referenced as `![alt](images/name.webp "Caption")`; `image: images/name.webp` in front matter sets the post's social card.
+
 Daily routine: write the file, run `node scripts/build-blog.mjs`, check the post at 390px and 1440px in light and dark, commit and push to `github.com/prabalp` (never the other account), then let Cloudflare Pages deploy. Commit as the identity in the project's git rules.
 
 ## SEO and sharing

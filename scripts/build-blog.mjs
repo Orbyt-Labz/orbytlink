@@ -4,7 +4,7 @@
 // The generated landing/blog/ is committed, so Cloudflare Pages needs no build step. Never edit it
 // by hand: change the source or this script and run it again. The page shell (styles, logo, footer)
 // is read from landing/about.html so the blog always matches the rest of the site.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
@@ -51,6 +51,49 @@ function figure(alt, file, caption) {
   svg = svg.replace(/^<svg/, `<svg role="img" aria-label="${esc(alt)}"`);
   return `<figure class="fig">${svg}${caption ? `<figcaption>${inline(caption)}</figcaption>` : ""}</figure>`;
 }
+// Raster images live in landing/blog-src/images/ and are served from /blog/images/<name>. Width and
+// height are read from the file so the page never shifts while it loads. In a post:
+// ![what it shows](images/name.webp "Caption").
+function imageSize(buf) {
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  if (buf.length > 10 && buf.toString("latin1", 0, 3) === "GIF") return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  if (buf.length > 30 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP") {
+    const kind = buf.toString("latin1", 12, 16);
+    if (kind === "VP8X") return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+    if (kind === "VP8L") {
+      const b = buf.readUInt32LE(21);
+      return { width: 1 + (b & 0x3fff), height: 1 + ((b >> 14) & 0x3fff) };
+    }
+    if (kind === "VP8 ") return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) {
+        i++;
+        continue;
+      }
+      const marker = buf[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
+      i += 2 + buf.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+const usedImages = new Set();
+function picture(alt, file, caption) {
+  const path = join(SRC, file);
+  if (!existsSync(path)) return fail("image", `${file} doesn't exist`), "";
+  if (!alt.trim()) fail("image", `${file} has no alt text`);
+  const size = imageSize(readFileSync(path));
+  if (!size?.width || !size?.height) {
+    fail("image", `${file} isn't a readable PNG, JPEG, WebP or GIF`);
+    return "";
+  }
+  usedImages.add(file.replace(/^images\//, ""));
+  const img = `<img src="/blog/${file}" alt="${esc(alt)}" width="${size.width}" height="${size.height}" loading="lazy" decoding="async">`;
+  return caption ? `<figure class="fig photo">${img}<figcaption>${inline(caption)}</figcaption></figure>` : img;
+}
 function blocks(lines, ctx) {
   const html = [];
   let i = 0;
@@ -88,6 +131,10 @@ function blocks(lines, ctx) {
     } else if ((m = line.match(/^!\[([^\]]*)\]\((figures\/[a-z0-9-]+\.svg)(?:\s+"([^"]+)")?\)\s*$/))) {
       flush();
       html.push(figure(m[1], m[2], m[3]));
+      i++;
+    } else if ((m = line.match(/^!\[([^\]]*)\]\((images\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif))(?:\s+"([^"]+)")?\)\s*$/))) {
+      flush();
+      html.push(picture(m[1], m[2], m[3]));
       i++;
     } else if (/^>/.test(line)) {
       flush();
@@ -175,6 +222,7 @@ const blogStyle = `<style>
 .body tbody th { font-weight: 500; color: var(--text); background: none; min-width: 120px; }
 .body h3 { margin-top: 28px; }
 .fig { margin: 24px 0 0; }
+.fig.photo img { display: block; width: 100%; height: auto; }
 .fig svg { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--border); }
 .fig figcaption { margin-top: 8px; font-size: 14px; line-height: 20px; color: var(--muted); }
 .fig .box { fill: var(--bg); stroke: var(--border-strong); stroke-width: 1.5; }
@@ -192,7 +240,8 @@ const blogStyle = `<style>
 .fig .arrow { fill: var(--tert); }
 </style>`;
 
-function page({ title, description, path, type = "website", body, extraHead = "", crumbs }) {
+const DEFAULT_IMAGE = { url: `${SITE}/og-image.png?v=2`, width: 1200, height: 630 };
+function page({ title, description, path, type = "website", body, extraHead = "", crumbs, image = DEFAULT_IMAGE }) {
   const url = `${SITE}${path}`;
   return `<!doctype html>
 <html lang="en">
@@ -206,13 +255,13 @@ function page({ title, description, path, type = "website", body, extraHead = ""
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="${type}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${SITE}/og-image.png?v=2">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image" content="${image.url}">
+<meta property="og:image:width" content="${image.width}">
+<meta property="og:image:height" content="${image.height}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
-<meta name="twitter:image" content="${SITE}/og-image.png?v=2">
+<meta name="twitter:image" content="${image.url}">
 <link rel="canonical" href="${url}">
 <link rel="alternate" type="application/rss+xml" title="OrbytLink Blog" href="${SITE}/blog/rss.xml">
 ${favicon}
@@ -266,8 +315,18 @@ if (existsSync(SRC)) {
     if (!Array.isArray(meta.tags) || meta.tags.length < 1 || meta.tags.length > 3) fail(file, "tags: one to three");
     if (seen.has(meta.slug)) fail(file, `slug "${meta.slug}" is used twice`);
     seen.add(meta.slug);
+    if (meta.image !== undefined && !/^images\/[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp|gif)$/.test(String(meta.image))) fail(file, "image: images/<name>.png, .jpg, .webp or .gif");
     if (meta.draft !== false) continue; // drafts are never emitted
     if (meta.date > today) continue; // queued for a later day
+    if (meta.image) {
+      const imagePath = join(SRC, String(meta.image));
+      const size = existsSync(imagePath) ? imageSize(readFileSync(imagePath)) : null;
+      if (!size) fail(file, `image ${meta.image} is missing or isn't a readable PNG, JPEG, WebP or GIF`);
+      else {
+        meta.cover = { url: `${SITE}/blog/${meta.image}`, ...size };
+        usedImages.add(String(meta.image).replace(/^images\//, ""));
+      }
+    }
     links = [];
     stash.length = 0;
     const { html, headings } = render(m[2].trim());
@@ -328,9 +387,10 @@ for (const p of posts) {
       description: p.summary,
       path: `/blog/${p.slug}/`,
       type: "article",
+      image: p.cover,
       crumbs: `<a href="/">Home</a> / <a href="/blog/">Blog</a> / ${esc(p.title)}`,
       extraHead: `<meta property="article:published_time" content="${published}">
-<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.summary, datePublished: published, dateModified: modified, mainEntityOfPage: `${SITE}/blog/${p.slug}/`, image: `${SITE}/og-image.png?v=2`, keywords: p.tags.join(", "), wordCount: p.words, author: { "@type": "Organization", name: "Orbytlabs" }, publisher: { "@type": "Organization", name: "Orbytlabs" } })}</script>
+<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.summary, datePublished: published, dateModified: modified, mainEntityOfPage: `${SITE}/blog/${p.slug}/`, image: (p.cover || DEFAULT_IMAGE).url, keywords: p.tags.join(", "), wordCount: p.words, author: { "@type": "Organization", name: "Orbytlabs" }, publisher: { "@type": "Organization", name: "Orbytlabs" } })}</script>
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE}/blog/` }, { "@type": "ListItem", position: 3, name: p.title, item: `${SITE}/blog/${p.slug}/` }] })}</script>
 ${toc ? "" : "<style>.layout { grid-template-columns: minmax(0, 704px); }</style>"}`,
       body: `    <h1>${esc(p.title)}</h1>
@@ -345,6 +405,12 @@ ${related.length ? `      <div class="related"><h2>More from the blog</h2>\n${re
     </div>`,
     }),
   );
+}
+
+// Images that emitted posts use are copied next to the pages; unused ones (drafts, queued posts) stay out.
+if (usedImages.size) {
+  mkdirSync(join(OUT, "images"), { recursive: true });
+  for (const name of usedImages) copyFileSync(join(SRC, "images", name), join(OUT, "images", name));
 }
 
 // RSS: the latest 20 posts.
