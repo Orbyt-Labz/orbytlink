@@ -100,6 +100,56 @@ export function identityFor(store: Store, a: AccountRow, workspace?: string): Id
   };
 }
 
+// A gateway token's identity in one workspace: what the token was granted, cut down to the
+// owner's role there. Undefined once the owner is no longer a member.
+export function tokenIdentity(
+  store: Store,
+  a: AccountRow,
+  workspace: string,
+  grant: string[],
+  toolMode: Identity["toolMode"],
+  tokenScope: "all" | "workspace",
+): Identity | undefined {
+  const who = identityFor(store, a, workspace);
+  if (!who) return;
+  return {
+    ...who,
+    permissions: grant.filter((p) => who.permissions.includes(p)),
+    ownerCanConfigure: who.permissions.includes("configure"),
+    authMethod: "token",
+    toolMode,
+    accountId: a.id,
+    grant,
+    tokenScope,
+  };
+}
+// Every workspace an account belongs to: its own first, then organizations by name.
+export function workspacesOf(store: Store, accountId: string) {
+  const me = store.db.prepare("SELECT name FROM accounts WHERE id=?").get(accountId) as { name: string } | undefined;
+  return (
+    store.db
+      .prepare("SELECT m.workspace,m.role,o.name FROM memberships m LEFT JOIN orgs o ON o.id=m.workspace WHERE m.account_id=? ORDER BY (o.id IS NOT NULL),o.name")
+      .all(accountId) as { workspace: string; role: Role; name: string | null }[]
+  ).map((m) => ({ id: m.workspace, name: m.name ?? `${me?.name}’s workspace`, role: m.role, personal: m.name === null }));
+}
+// The identity a gateway call runs as when it names a workspace (by id or name, case ignored).
+// Returns the reason as text when it can't: a connection limited to one workspace, or not a member.
+export function identityInWorkspace(store: Store, identity: Identity, ref: unknown): Identity | string {
+  if (ref === undefined || ref === null || ref === "") return identity;
+  if (typeof ref !== "string") return "workspace must be a workspace name or id from orbytlink__list_workspaces.";
+  const wanted = ref.trim().toLowerCase();
+  if (wanted === identity.workspace.toLowerCase() || wanted === identity.workspaceName?.toLowerCase()) return identity;
+  if (identity.tokenScope !== "all" || !identity.accountId || !identity.grant)
+    return `This connection can only use the workspace "${identity.workspaceName}". To reach your other workspaces, connect the agent again without "Only this workspace".`;
+  const account = store.db.prepare("SELECT * FROM accounts WHERE id=? AND disabled=0").get(identity.accountId) as AccountRow | undefined;
+  const list = account ? workspacesOf(store, account.id) : [];
+  const matches = list.filter((w) => w.id.toLowerCase() === wanted || w.name.toLowerCase() === wanted);
+  const names = list.map((w) => `"${w.name}"`).join(", ");
+  if (!matches.length) return `You aren't a member of a workspace called "${ref.slice(0, 100)}". Your workspaces: ${names}.`;
+  if (matches.length > 1) return `More than one of your workspaces is called "${ref.slice(0, 100)}". Give its id instead: ${matches.map((w) => w.id).join(", ")}.`;
+  return tokenIdentity(store, account!, matches[0].id, identity.grant, identity.toolMode, "all") ?? `You aren't a member of "${ref.slice(0, 100)}" any more.`;
+}
+
 // Everything the console needs to render workspaces, members and invites for this viewer.
 export function describe(store: Store, accountId: string | undefined, identity: Identity) {
   if (!accountId) return { workspaces: [], org: null };

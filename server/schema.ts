@@ -151,6 +151,11 @@ export type Identity = {
   // Gateway tokens: whether the token's owner may change this workspace, which lets their
   // agent add skills (the token itself still only has "call").
   ownerCanConfigure?: boolean;
+  // Gateway tokens: whose they are, what they were granted, and whether the agent may also act in
+  // the owner's other workspaces ("all") or only in the one it was connected to ("workspace").
+  accountId?: string;
+  grant?: string[];
+  tokenScope?: "all" | "workspace";
   workspace: string;
   permissions: string[];
   demo: boolean;

@@ -432,7 +432,7 @@ td small.muted { display: block; margin-top: 4px; }
 .consent-lead { text-align: center; font-size: 14px; color: var(--muted-foreground); }
 .consent-who { margin: 8px 0 20px; text-align: center; font-size: 14px; color: var(--muted-foreground); }
 .consent-fields { display: grid; gap: 20px; margin-bottom: 20px; }
-.consent-fields .field { margin-bottom: 0; }
+.consent-fields .field, .consent-fields .check-row { margin-bottom: 0; }
 .consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
 .consent-actions.single { grid-template-columns: 1fr; }
 .consent-card .info-row p strong { color: var(--foreground); font-weight: 500; }

@@ -14,7 +14,7 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import type { Express, Request, Response, NextFunction } from "express";
 import { Store } from "./store.js";
 import { gatewayPermissions, type Identity } from "./schema.js";
-import { identityFor, initializeOrgTables } from "./orgs.js";
+import { identityFor, initializeOrgTables, tokenIdentity } from "./orgs.js";
 import type { ToolMode } from "./gateway.js";
 import { configureGoogleAuth, googleConfigured } from "./google.js";
 import { cleanSource } from "./signup-source.js";
@@ -110,6 +110,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS accounts_google ON accounts(google_sub) WHERE 
 ALTER TABLE access_tokens ADD COLUMN refresh_hash TEXT;
 ALTER TABLE access_tokens ADD COLUMN access_expires INTEGER;
 CREATE UNIQUE INDEX IF NOT EXISTS tokens_refresh ON access_tokens(refresh_hash) WHERE refresh_hash IS NOT NULL;`);
+  // Which workspaces a token reaches: "workspace" only its own (every token made before this
+  // column, and pasted tokens), "all" every workspace its owner belongs to (agents that signed in).
+  if (
+    !(store.db.prepare("PRAGMA table_info(access_tokens)").all() as { name: string }[]).some((c) => c.name === "scope")
+  )
+    store.db.exec("ALTER TABLE access_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'workspace'");
   initializeOrgTables(store);
 }
 export async function createAccount(store: Store, input: unknown, source: string | null = null) {
@@ -517,28 +523,29 @@ export function configureEmailAuth(app: Express, store: Store) {
       const hash = digest(token);
       const row = store.db
         .prepare(
-          "SELECT a.*,t.permissions,t.last_used,t.tool_mode,t.workspace AS token_workspace FROM access_tokens t JOIN accounts a ON a.id=t.account_id WHERE t.token_hash=? AND t.expires>? AND (t.access_expires IS NULL OR t.access_expires>?) AND a.disabled=0",
+          "SELECT a.*,t.permissions,t.last_used,t.tool_mode,t.scope,t.workspace AS token_workspace FROM access_tokens t JOIN accounts a ON a.id=t.account_id WHERE t.token_hash=? AND t.expires>? AND (t.access_expires IS NULL OR t.access_expires>?) AND a.disabled=0",
         )
         .get(hash, Date.now(), Date.now()) as
-        | (Account & { permissions: string; last_used: number | null; tool_mode: string; token_workspace: string | null })
+        | (Account & { permissions: string; last_used: number | null; tool_mode: string; scope: string; token_workspace: string | null })
         | undefined;
       if (!row) return;
-      // A token works only while its owner is still a member of the workspace it was made for.
-      const who = identityFor(store, row, row.token_workspace ?? row.workspace);
+      // A token works only while its owner is still a member of the workspace it was made for
+      // (its default workspace, when it may reach the others too).
+      const who = tokenIdentity(
+        store,
+        row,
+        row.token_workspace ?? row.workspace,
+        JSON.parse(row.permissions) as string[],
+        row.tool_mode === "all" || row.tool_mode === "search" ? row.tool_mode : "auto",
+        row.scope === "all" ? "all" : "workspace",
+      );
       if (!who) return;
       // Record use at most once a minute to keep MCP traffic from writing on every call.
       if (!row.last_used || Date.now() - row.last_used > 60000)
         store.db
           .prepare("UPDATE access_tokens SET last_used=? WHERE token_hash=?")
           .run(Date.now(), hash);
-      const granted = JSON.parse(row.permissions) as string[];
-      return {
-        ...who,
-        permissions: granted.filter((p) => who.permissions.includes(p)),
-        ownerCanConfigure: who.permissions.includes("configure"),
-        authMethod: "token",
-        toolMode: row.tool_mode === "all" || row.tool_mode === "search" ? row.tool_mode : "auto",
-      };
+      return who;
     },
     createToken: (req: Request, name: string, days: number, toolMode: ToolMode = "auto") => {
       const user = req.user as any;
@@ -556,7 +563,8 @@ export function configureEmailAuth(app: Express, store: Store) {
       // The plaintext token is returned once and never stored.
       return { id, name, token, createdAt: now, expiresAt: expires, toolMode };
     },
-    // Your own tokens in this workspace; organization admins also see everyone else's.
+    // Your own tokens in this workspace, and your agents that reach all your workspaces; organization
+    // admins also see everyone else's tokens in this workspace.
     listTokens: (req: Request) => {
       const user = req.user as any;
       if (!user?.id) return [];
@@ -564,9 +572,9 @@ export function configureEmailAuth(app: Express, store: Store) {
       return (
         store.db
           .prepare(
-            "SELECT t.id,t.name,t.created_at,t.expires,t.last_used,t.tool_mode,t.account_id,t.client_id,a.email FROM access_tokens t JOIN accounts a ON a.id=t.account_id WHERE t.workspace=? AND t.expires>? AND t.id IS NOT NULL AND (t.account_id=? OR ?) ORDER BY t.created_at DESC",
+            "SELECT t.id,t.name,t.created_at,t.expires,t.last_used,t.tool_mode,t.account_id,t.client_id,t.scope,t.workspace,a.email FROM access_tokens t JOIN accounts a ON a.id=t.account_id WHERE (t.workspace=? AND (t.account_id=? OR ?) OR (t.scope='all' AND t.account_id=?)) AND t.expires>? AND t.id IS NOT NULL ORDER BY t.created_at DESC",
           )
-          .all(user.workspace, Date.now(), user.id, all) as any[]
+          .all(user.workspace, user.id, all, user.id, Date.now()) as any[]
       ).map((t) => ({
         id: t.id,
         name: t.name,
@@ -578,6 +586,9 @@ export function configureEmailAuth(app: Express, store: Store) {
         mine: t.account_id === user.id,
         // Connected by signing in (OAuth) rather than a pasted token; it renews itself while used.
         signedIn: !!t.client_id,
+        // Reaches every workspace its owner is in; `defaultWorkspace` is where calls go unless they name another.
+        allWorkspaces: t.scope === "all",
+        defaultHere: t.workspace === user.workspace,
       }));
     },
     // The owner, or an organization admin, picks how the token's client sees app tools.
@@ -585,8 +596,8 @@ export function configureEmailAuth(app: Express, store: Store) {
       const user = req.user as any;
       if (!user?.id) throw Object.assign(new Error("Authentication required"), { status: 401 });
       const row = store.db
-        .prepare("SELECT name,account_id FROM access_tokens WHERE id=? AND workspace=? AND expires>?")
-        .get(id, user.workspace, Date.now()) as { name: string; account_id: string } | undefined;
+        .prepare("SELECT name,account_id FROM access_tokens WHERE id=? AND (workspace=? OR (scope='all' AND account_id=?)) AND expires>?")
+        .get(id, user.workspace, user.id, Date.now()) as { name: string; account_id: string } | undefined;
       if (!row || (row.account_id !== user.id && !(user.org && user.role === "admin")))
         throw Object.assign(new Error("Record not found"), { status: 404 });
       store.db.prepare("UPDATE access_tokens SET tool_mode=? WHERE id=?").run(toolMode, id);
@@ -596,8 +607,8 @@ export function configureEmailAuth(app: Express, store: Store) {
       const user = req.user as any;
       if (!user?.id) throw Object.assign(new Error("Authentication required"), { status: 401 });
       const row = store.db
-        .prepare("SELECT name,account_id FROM access_tokens WHERE id=? AND workspace=?")
-        .get(id, user.workspace) as { name: string; account_id: string } | undefined;
+        .prepare("SELECT name,account_id FROM access_tokens WHERE id=? AND (workspace=? OR (scope='all' AND account_id=?))")
+        .get(id, user.workspace, user.id) as { name: string; account_id: string } | undefined;
       if (!row || (row.account_id !== user.id && !(user.org && user.role === "admin")))
         throw Object.assign(new Error("Record not found"), { status: 404 });
       store.db.prepare("DELETE FROM access_tokens WHERE id=?").run(id);

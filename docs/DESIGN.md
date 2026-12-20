@@ -170,5 +170,6 @@ at the bottom in a normal box. Don't copy this layout to other pages.
 
 When an agent signs in to `/mcp` (OAuth), the person lands on a consent screen built on the
 sign-in card (`.auth`, `.consent-card`): logo, 30px "Connect {agent}", one grey sentence, who
-is signed in, the workspace and App tools selects, an info row naming where they return, and
+is signed in, the Default workspace and App tools selects (with an "Only this workspace" checkbox when
+the person has more than one workspace), an info row naming where they return, and
 Cancel / Allow side by side. No sidebar: it is a step in the agent's flow, not a console page.

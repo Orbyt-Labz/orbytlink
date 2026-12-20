@@ -154,6 +154,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     if (!state) return;
     var args = { property: state.property, metric: state.metric, dimension: state.dimension, days: state.days };
     for (var k in change) args[k] = change[k];
+    // A chart opened in another of the user's workspaces keeps asking that workspace.
+    if (state.workspace) args.workspace = state.workspace;
     setBusy(true);
     request("tools/call", { name: TOOL, arguments: args }).then(function (r) {
       onResult(r);

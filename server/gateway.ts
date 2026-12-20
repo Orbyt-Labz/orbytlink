@@ -26,6 +26,7 @@ import { toMarkdown, workflowFileName } from "./workflow-md.js";
 import { authoredSchema, createAuthored, findAuthoredByName, libraryCount, librarySearch, updateAuthored, viewerFor } from "./library.js";
 import { allowedMethods, apiCall } from "./apis.js";
 import { ToolIndex, sameApp } from "./tool-search.js";
+import { identityInWorkspace, workspacesOf } from "./orgs.js";
 import { origin } from "./mcp-oauth.js";
 import { ANALYTICS_TOOL, analyticsAccounts, analyticsTool, readUiResource, runAnalytics, uiResources } from "./mcp-apps.js";
 import { appTools, callAppTool } from "./apps/tools.js";
@@ -139,12 +140,44 @@ function payPerUseInstructions(store: Store, w: string) {
   return ` When no connected app covers a job, check OrbytLink's own tools before sending a connect link: ${tools.join("; ")}. They need no account and bill this workspace's credit per call, so tell the user the price (instant tools list it) and ask before many calls or a costly one; connecting their own app with ${CONNECT_TOOL} is the alternative.`;
 }
 
+export const LIST_WORKSPACES = "orbytlink__list_workspaces";
+// The person's workspaces, when this connection may reach more than its default one.
+function otherWorkspaces(store: Store, identity: Identity) {
+  if (identity.tokenScope !== "all" || !identity.accountId) return [];
+  const list = workspacesOf(store, identity.accountId);
+  return list.length > 1 ? list : [];
+}
+const workspaceProperty = (identity: Identity) => ({
+  type: "string",
+  description: `Optional: do this in another of the user's workspaces (name or id from ${LIST_WORKSPACES}). Leave it out for the default workspace, "${identity.workspaceName}".`,
+});
+function workspaceInstructions(identity: Identity) {
+  return ` This connection reaches all of the user's workspaces. Everything runs in the default workspace, "${identity.workspaceName}", unless the user names another: then list them with ${LIST_WORKSPACES} and pass workspace to orbytlink__ tools (an app tool of another workspace: orbytlink__find_tools, then orbytlink__call_tool, both with workspace). Say which workspace you used when it isn't the default.`;
+}
+function listWorkspaces(store: Store, identity: Identity) {
+  const list = otherWorkspaces(store, identity);
+  if (!list.length) return toolText(JSON.stringify({ default: { id: identity.workspace, name: identity.workspaceName }, workspaces: [{ id: identity.workspace, name: identity.workspaceName, default: true }] }, null, 1));
+  return toolText(JSON.stringify({
+    default: { id: identity.workspace, name: identity.workspaceName },
+    workspaces: list.map((x) => ({
+      id: x.id,
+      name: x.name,
+      // Admins can change a workspace's setup; members can use what is connected.
+      role: x.role,
+      ...(x.personal ? { personal: true } : {}),
+      ...(x.id === identity.workspace ? { default: true } : {}),
+    })),
+    next: "Pass workspace (its name or id) to orbytlink__ tools to work there; each workspace pays for its own calls.",
+  }, null, 1));
+}
+
 export function gatewayServer(
   store: Store,
   services: ServiceAdapters,
   identity: Identity,
 ) {
   const w = identity.workspace;
+  const multi = otherWorkspaces(store, identity).length > 0;
   // The mode is fixed per request from the configuration at that moment.
   const mode = effectiveMode(identity.toolMode, gatewayTools(store, w).length);
   const server = new Server(
@@ -158,15 +191,18 @@ export function gatewayServer(
     {
       // resources: the ui:// views of MCP Apps (mcp-apps.ts).
       capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false } },
-      instructions: (mode === "search" ? SEARCH_INSTRUCTIONS : ALL_INSTRUCTIONS) + payPerUseInstructions(store, w),
+      instructions: (mode === "search" ? SEARCH_INSTRUCTIONS : ALL_INSTRUCTIONS) + payPerUseInstructions(store, w) + (multi ? workspaceInstructions(identity) : ""),
     },
   );
   const allowed = identity.permissions.includes("call");
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     if (!allowed) return { tools: [] };
     const tools = gatewayTools(store, w);
-    if (mode === "all") return { tools: [...tools.map(listed), ...ownTools(store, w, identity)].map(hinted) };
-    return { tools: [...discoveryTools(tools, storedApis(store, w)), ...pinnedTools(store, w, tools).map(listed), ...ownTools(store, w, identity)].map(hinted) };
+    // Listed tools are the default workspace's; OrbytLink's own tools also take `workspace` when the
+    // connection reaches the person's other workspaces.
+    const own = (list: any[]) => (multi ? [...list.map((t) => withWorkspace(t, identity)), listWorkspacesTool] : list);
+    if (mode === "all") return { tools: [...tools.map(listed), ...own(ownTools(store, w, identity))].map(hinted) };
+    return { tools: [...own(discoveryTools(tools, storedApis(store, w))), ...pinnedTools(store, w, tools).map(listed), ...own(ownTools(store, w, identity))].map(hinted) };
   });
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: allowed ? uiResources() : [] }));
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
@@ -191,20 +227,56 @@ export function gatewayServer(
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     if (!allowed) return toolText("This token cannot call tools.", true);
     const name = request.params.name;
-    const args = (request.params.arguments || {}) as Record<string, unknown>;
-    // Discovery works in every mode, so an agent can always search, whatever it was shown.
-    if (name === "orbytlink__list_apps") return toolText(listApps(store, w));
-    if (name === "orbytlink__find_tools") return findTools(store, w, args);
-    if (name === "orbytlink__call_tool") {
-      if (typeof args.name !== "string" || !args.name) return toolText("Give the exact tool name from orbytlink__find_tools.", true);
-      const inner = args.arguments ?? {};
-      if (typeof inner !== "object" || Array.isArray(inner)) return toolText("arguments must be an object.", true);
-      if (args.name.startsWith("orbytlink__")) return toolText("Call OrbytLink's own tools directly, not through orbytlink__call_tool.", true);
-      return callTool(store, services, identity, args.name, inner as Record<string, unknown>);
+    let args = (request.params.arguments || {}) as Record<string, unknown>;
+    if (name === LIST_WORKSPACES) return listWorkspaces(store, identity);
+    // Another of the person's workspaces: OrbytLink's own tools take `workspace` (app tools are
+    // reached through orbytlink__call_tool, so an app tool's own `workspace` input is never taken).
+    // The call then runs, is checked and is billed exactly as if connected to that workspace.
+    if (name.startsWith("orbytlink__") && "workspace" in args) {
+      const { workspace, ...rest } = args;
+      const there = identityInWorkspace(store, identity, workspace);
+      if (typeof there === "string") return toolText(there, true);
+      args = rest;
+      if (there.workspace !== identity.workspace) {
+        if (!there.permissions.includes("call")) return toolText(`You can't use tools in "${there.workspaceName}".`, true);
+        const result: any = await handleCall(store, services, there, name, args);
+        // Views (MCP Apps) send their follow-up calls to the same workspace.
+        if (result?.structuredContent && typeof result.structuredContent === "object" && !Array.isArray(result.structuredContent))
+          return { ...result, structuredContent: { ...result.structuredContent, workspace: there.workspace } };
+        return result;
+      }
     }
-    return callTool(store, services, identity, name, args);
+    return handleCall(store, services, identity, name, args);
   });
   return server;
+}
+const listWorkspacesTool = {
+  name: LIST_WORKSPACES,
+  title: "List your workspaces",
+  description: "List the OrbytLink workspaces this user belongs to, with their role in each and which one is the default. Pass a workspace's name or id as workspace to OrbytLink's tools to work there.",
+  inputSchema: { type: "object", properties: {} },
+  annotations: { readOnlyHint: true },
+};
+function withWorkspace(tool: any, identity: Identity) {
+  if (!tool.name?.startsWith("orbytlink__")) return tool;
+  const schema = tool.inputSchema?.type === "object" ? tool.inputSchema : { type: "object" };
+  if (schema.properties?.workspace) return tool;
+  return { ...tool, inputSchema: { ...schema, properties: { ...(schema.properties || {}), workspace: workspaceProperty(identity) } } };
+}
+// One call in one workspace: the gateway's discovery tools, then any other tool by name.
+async function handleCall(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
+  const w = identity.workspace;
+  // Discovery works in every mode, so an agent can always search, whatever it was shown.
+  if (name === "orbytlink__list_apps") return toolText(listApps(store, w));
+  if (name === "orbytlink__find_tools") return findTools(store, w, args);
+  if (name === "orbytlink__call_tool") {
+    if (typeof args.name !== "string" || !args.name) return toolText("Give the exact tool name from orbytlink__find_tools.", true);
+    const inner = args.arguments ?? {};
+    if (typeof inner !== "object" || Array.isArray(inner)) return toolText("arguments must be an object.", true);
+    if (args.name.startsWith("orbytlink__")) return toolText("Call OrbytLink's own tools directly, not through orbytlink__call_tool.", true);
+    return callTool(store, services, identity, args.name, inner as Record<string, unknown>);
+  }
+  return callTool(store, services, identity, name, args);
 }
 
 // Any tool by name: the gateway's own, a workflow, or an app tool, listed or not. What runs is

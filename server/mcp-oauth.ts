@@ -79,7 +79,7 @@ function redirectMatches(registered: string[], value: string) {
 
 type Client = { id: string; name: string; redirect_uris: string; secret_hash: string | null; auth_method: string };
 type Pending = { clientId: string; redirectUri: string; challenge: string; state?: string; resource: string };
-type Code = Pending & { accountId: string; workspace: string; toolMode: string };
+type Code = Pending & { accountId: string; workspace: string; toolMode: string; scope?: "all" | "workspace" };
 
 const registration = z.object({
   redirect_uris: z.array(z.string().max(2000)).min(1).max(10),
@@ -234,6 +234,8 @@ export function configureMcpOAuth(app: Express, store: Store) {
     allow: z.boolean(),
     workspace: z.string().max(100).optional(),
     toolMode: z.enum(["auto", "all", "search"]).default("auto"),
+    // By default the agent can also work in the person's other workspaces; `workspace` is its default.
+    onlyThisWorkspace: z.boolean().default(false),
   });
   // Mounted after the session check: only a person signed in to the console can answer.
   const answer = (req: Request, res: Response) => {
@@ -264,7 +266,7 @@ export function configureMcpOAuth(app: Express, store: Store) {
       return;
     }
     const code = secret("olac_");
-    const data: Code = { ...p, accountId, workspace, toolMode: input.toolMode };
+    const data: Code = { ...p, accountId, workspace, toolMode: input.toolMode, scope: input.onlyThisWorkspace ? "workspace" : "all" };
     store.db.prepare("INSERT INTO oauth_codes(code_hash,data,expires) VALUES(?,?,?)").run(digest(code), JSON.stringify(data), Date.now() + CODE_TTL);
     store.db.prepare("UPDATE oauth_clients SET last_used=? WHERE id=?").run(Date.now(), c.id);
     store.audit(workspace, who.email || who.user, "agent.authorized", c.name);
@@ -324,12 +326,12 @@ export function configureMcpOAuth(app: Express, store: Store) {
         now = Date.now();
       store.transaction(() => {
         // Reconnecting the same agent replaces its earlier grant instead of piling up rows.
-        store.db.prepare("DELETE FROM access_tokens WHERE client_id=? AND account_id=? AND workspace=?").run(c.id, account.id, code.workspace);
+        store.db.prepare("DELETE FROM access_tokens WHERE client_id=? AND account_id=? AND (workspace=? OR scope='all')").run(c.id, account.id, code.workspace);
         store.db
           .prepare(
-            "INSERT INTO access_tokens(token_hash,account_id,expires,permissions,id,name,created_at,last_used,workspace,tool_mode,client_id) VALUES(?,?,?,?,?,?,?,NULL,?,?,?)",
+            "INSERT INTO access_tokens(token_hash,account_id,expires,permissions,id,name,created_at,last_used,workspace,tool_mode,client_id,scope) VALUES(?,?,?,?,?,?,?,NULL,?,?,?,?)",
           )
-          .run(digest(secret("pending_")), account.id, now + GRANT_TTL, JSON.stringify(gatewayPermissions), grantId, c.name, now, code.workspace, code.toolMode, c.id);
+          .run(digest(secret("pending_")), account.id, now + GRANT_TTL, JSON.stringify(gatewayPermissions), grantId, c.name, now, code.workspace, code.toolMode, c.id, code.scope ?? "workspace");
       });
       return issue(res, grantId);
     }

@@ -1447,13 +1447,14 @@ function AuthorizeAgent({ id, info, state: s, onDone, onSignOut }: { id: string;
   const workspaces: Data[] = s.workspaces?.length ? s.workspaces : [{ id: s.identity.workspace, name: s.identity.workspaceName, current: true }];
   const [workspace, setWorkspace] = useState<string>(workspaces.find((w) => w.current)?.id || workspaces[0].id),
     [toolMode, setToolMode] = useState("auto"),
+    [onlyThisWorkspace, setOnlyThisWorkspace] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const answer = async (allow: boolean) => {
     setBusy(true);
     setError("");
     try {
-      const { redirect } = await api(`/oauth/requests/${id}`, { allow, workspace, toolMode });
+      const { redirect } = await api(`/oauth/requests/${id}`, { allow, workspace, toolMode, onlyThisWorkspace });
       onDone();
       location.href = redirect;
     } catch (e) {
@@ -1489,11 +1490,17 @@ function AuthorizeAgent({ id, info, state: s, onDone, onSignOut }: { id: string;
               {error && <div className="auth-error" role="alert">{error}</div>}
               <div className="consent-fields">
                 {workspaces.length > 1 && (
-                  <Field label="Workspace">
+                  <Field label="Default workspace" hint={onlyThisWorkspace ? `${info.client} can only use this workspace.` : `${info.client} works here unless you name another of your workspaces.`}>
                     <select value={workspace} onChange={(e) => setWorkspace(e.target.value)} disabled={busy}>
                       {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                     </select>
                   </Field>
+                )}
+                {workspaces.length > 1 && (
+                  <label className="check-row">
+                    <input type="checkbox" checked={onlyThisWorkspace} onChange={(e) => setOnlyThisWorkspace(e.target.checked)} disabled={busy} />
+                    <span>Only this workspace<small>Leave it off to let {info.client} reach all {workspaces.length} of your workspaces.</small></span>
+                  </label>
                 )}
                 <Field label="App tools" hint={toolModeHint}>
                   <select value={toolMode} onChange={(e) => setToolMode(e.target.value)} disabled={busy}>
@@ -2801,7 +2808,7 @@ function AgentsPage({ state: s, busy, copy, freshToken, onQuickCreate, onCreate,
             <tbody>
               {s.tokens.map((t: Data) => (
                 <tr key={t.id}>
-                  <td><strong>{t.name}</strong>{t.signedIn && <small>Signed in · renews while in use</small>}</td>
+                  <td><strong>{t.name}</strong>{t.signedIn && <small>Signed in · renews while in use{t.allWorkspaces ? (t.defaultHere ? " · all your workspaces, this one by default" : " · all your workspaces") : ""}</small>}</td>
                   {s.tokens.some((x: Data) => !x.mine) && <td className="muted">{t.mine ? "You" : t.owner}</td>}
                   <td>
                     <select className="table-select" aria-label={`App tools for ${t.name}`} value={t.toolMode || "auto"} disabled={busy} onChange={(e) => onToolMode(t, e.target.value)}>

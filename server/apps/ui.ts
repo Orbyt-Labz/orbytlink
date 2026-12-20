@@ -113,14 +113,16 @@ form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     render();
   }
   function showError(t) { var e = document.getElementById("err"); e.textContent = t; e.hidden = false; }
+  // A view opened in another of the user's workspaces carries its id; follow-up calls go there too.
+  function inWorkspace(args) { if (state && state.workspace) { var a = {}; for (var k in args) a[k] = args[k]; a.workspace = state.workspace; return a; } return args; }
   function call(name, args) {
     document.getElementById("app").classList.add("busy");
-    return request("tools/call", { name: name, arguments: args }).then(function (r) {
+    return request("tools/call", { name: name, arguments: inWorkspace(args) }).then(function (r) {
       if (r && r.isError) { document.getElementById("app").classList.remove("busy"); showError(textOf(r)); return; }
       return reload();
     }, function (e) { document.getElementById("app").classList.remove("busy"); showError(e.message); });
   }
-  function reload() { return request("tools/call", { name: "orbytlink__open_app", arguments: { app: state.app.id } }).then(onResult, function (e) { showError(e.message); }); }
+  function reload() { return request("tools/call", { name: "orbytlink__open_app", arguments: inWorkspace({ app: state.app.id }) }).then(onResult, function (e) { showError(e.message); }); }
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
