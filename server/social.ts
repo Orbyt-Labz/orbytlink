@@ -37,6 +37,8 @@ export type Provider = {
   refresh: "standard" | "instagram" | "threads" | "none";
   // After sign-in with several accounts, ask which to connect instead of connecting them all.
   pick?: boolean;
+  // What agents may do with a newly connected account (default read and write).
+  access?: "read" | "write";
   accounts: (t: Tokens) => Promise<Account[]>;
   docsUrl: string;
   guide: string;
@@ -470,6 +472,47 @@ Dates take YYYY-MM-DD, today, yesterday or NdaysAgo. Unsure of a name? GET /prop
 Rows come back as dimensionValues and metricValues in the order asked for.`,
   },
   {
+    // Gmail, with the same Google OAuth client (YouTube's keys unless GMAIL_* are set). Apps send
+    // and watch replies with it (the email sequencer's "Send from"); agents may read mail through
+    // it, and send only if an admin makes the API read and write.
+    id: "gmail",
+    name: "Gmail",
+    env: "GMAIL",
+    envFallback: "YOUTUBE",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    tokenAuth: "body",
+    scopes: ["https://www.googleapis.com/auth/gmail.send", "https://www.googleapis.com/auth/gmail.readonly"],
+    scopeSep: " ",
+    pkce: true,
+    authParams: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
+    hosts: ["accounts.google.com", "oauth2.googleapis.com", "gmail.googleapis.com"],
+    api: { baseUrl: "https://gmail.googleapis.com/gmail/v1/users/me", auth: "bearer", bodyFormat: "json" },
+    refresh: "standard",
+    access: "read",
+    async accounts(t) {
+      // Google lets people untick a permission on its consent screen; without both, apps can't work.
+      const granted = String(t.scope || "");
+      if (granted && !(granted.includes("gmail.send") && granted.includes("gmail.readonly")))
+        throw fail("Allow OrbytLink both to send email and to read it (to see replies) on Google's screen, then connect again.");
+      const me = await getJson(this, "https://gmail.googleapis.com/gmail/v1/users/me/profile", t.access);
+      const email = String(me.emailAddress || "");
+      if (!email) throw fail("Google didn't say which Gmail address this is. Try connecting again.");
+      return [{ id: email.toLowerCase(), name: email, note: `Sends and reads email as ${email}.` }];
+    },
+    docsUrl: "https://developers.google.com/gmail/api/reference/rest",
+    note: "Send email from your Gmail address and see replies. Used as the sender of email sequences.",
+    endpoints: [
+      { method: "GET", path: "/messages", summary: "Find messages (q uses Gmail search, e.g. from:ann newer_than:7d; maxResults)" },
+      { method: "GET", path: "/messages/{id}", summary: "One message (format=metadata or full)" },
+      { method: "GET", path: "/threads/{id}", summary: "A conversation with all its messages" },
+      { method: "POST", path: "/messages/send", summary: "Send an email: {raw} is the RFC 822 message, base64url (needs read and write)" },
+    ],
+    guide: `Search: GET /messages?q=from:someone@example.com newer_than:7d&maxResults=20 returns ids; read each with GET /messages/<id>?format=metadata&metadataHeaders=Subject&metadataHeaders=From.
+A conversation: GET /threads/<threadId>?format=metadata.
+Send (only when this API is read and write): POST /messages/send with {"raw":"<base64url of the whole message: To, Subject, Content-Type: text/plain; charset=UTF-8, a blank line, then the body>"}; add "threadId" to reply in a thread.`,
+  },
+  {
     id: "tiktok",
     name: "TikTok",
     env: "TIKTOK",
@@ -689,7 +732,7 @@ function saveChannel(store: Store, w: string, p: Provider, a: Account, t: Tokens
     docsUrl: p.docsUrl,
     auth: p.api.auth,
     authName: p.api.authName || "access_token",
-    access: existing?.access || "write",
+    access: existing?.access || p.access || "write",
     headers: p.api.headers?.() || {},
     bodyFormat: p.api.bodyFormat,
     enabled: existing?.enabled ?? true,

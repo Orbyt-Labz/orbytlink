@@ -40,7 +40,7 @@ export function configureAppRoutes(app: Express, store: Store, permit: Permit) {
     res.json({
       available: appsReady(),
       templates: catalog(store, i.workspace),
-      connections: { gmail: connectionsOfKind(store, i.workspace, "gmail").map((c) => ({ id: c.id, name: c.name, connected: !!c.oauthState?.connected })) },
+      connections: { gmail: connectionsOfKind(store, i.workspace, "gmail") },
       apps: listApps(store, i.workspace).map((a) => describeApp(store, a)),
     });
   });

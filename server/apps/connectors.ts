@@ -4,6 +4,7 @@ import type { Identity } from "../schema.js";
 import type { ServiceAdapters } from "../adapters.js";
 import { API_CALL } from "../catalog.js";
 import { credentialFor } from "../oauth.js";
+import { freshChannel } from "../social.js";
 import { origin } from "../mcp-oauth.js";
 import { callToolForApp, changesThings, undelivered } from "../workflows.js";
 import { FunctionError, runFunction } from "../functions.js";
@@ -40,10 +41,33 @@ export const isGmail = (c: Row) => {
     return false;
   }
 };
-// The connections a settings field of a kind can name.
-export const connectionsOfKind = (store: Store, workspace: string, kind: string) => store.list(workspace, "connections").filter((c) => (kind === "gmail" ? isGmail(c) : false));
+// A Gmail account connected with one click (Catalog → APIs → Gmail): kept as a stored API whose key
+// is the account's token, refreshed by social.ts.
+const isGmailAccount = (a: Row) => a.channel?.provider === "gmail";
+// The connections a settings field of a kind can name: one-click Gmail accounts first, then Gmail
+// MCP connections made with the person's own Google client.
+export const connectionsOfKind = (store: Store, workspace: string, kind: string): { id: string; name: string; connected: boolean }[] =>
+  kind !== "gmail"
+    ? []
+    : [
+        ...store.list(workspace, "apis").filter(isGmailAccount).map((a) => ({ id: a.id, name: String(a.channel.account || a.name), connected: !a.channel.error && a.hasKey !== false })),
+        ...store.list(workspace, "connections").filter(isGmail).map((c) => ({ id: c.id, name: String(c.name), connected: !!c.oauthState?.connected })),
+      ];
 
 export function gmailFor(store: Store, workspace: string, connectionId: string): Mailer {
+  const account = store.list(workspace, "apis").find((a) => a.id === connectionId && isGmailAccount(a));
+  if (account)
+    return gmailMailer(async () => {
+      try {
+        // Renewed shortly before it lapses; a revoked sign-in marks the account for reconnecting.
+        await freshChannel(store, workspace, store.get(workspace, "apis", account.id));
+        const token = store.secret(workspace, account.id);
+        if (!token) throw new Error("no token");
+        return token;
+      } catch (error) {
+        throw new MailAuthError(`Gmail isn't connected: ${(error as Error).message}`);
+      }
+    });
   let connection: Row;
   try {
     connection = store.get(workspace, "connections", connectionId);
