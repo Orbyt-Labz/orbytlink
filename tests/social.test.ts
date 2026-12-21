@@ -322,7 +322,7 @@ it("says plainly when a Google account has no GA4 property", async () => {
   delete process.env.YOUTUBE_CLIENT_SECRET;
 });
 
-it("connects Gmail in one click with the YouTube Google client, and email sequences can send from it", async () => {
+it("connects Gmail in one click with the YouTube Google client", async () => {
   process.env.YOUTUBE_CLIENT_ID = "yt-id";
   process.env.YOUTUBE_CLIENT_SECRET = "yt-secret";
   const link = new URL(authorizeUrl(providerById("gmail")!, "https://app.example/cb", "s", "c"));
@@ -333,20 +333,12 @@ it("connects Gmail in one click with the YouTube Google client, and email sequen
   reply = (url) => {
     if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "gm-token", refresh_token: "gm-refresh", expires_in: 3600, scope });
     if (url === "https://gmail.googleapis.com/gmail/v1/users/me/profile") return Response.json({ emailAddress: "Alice@Example.com" });
-    if (url === "https://gmail.googleapis.com/gmail/v1/users/me/messages/send") return Response.json({ id: "m1", threadId: "t1" });
-    if (url.startsWith("https://gmail.googleapis.com/gmail/v1/users/me/messages/m1?")) return Response.json({ threadId: "t1", payload: { headers: [{ name: "Message-ID", value: "<x@orbytlink.com>" }] } });
   };
   const { done } = await connect("gmail");
   expect(String(done.headers.location)).not.toContain("error");
   const [api] = (await request("/api/state")).data.apis;
   expect(api).toMatchObject({ name: "Gmail · Alice@Example.com", access: "read", channel: { provider: "gmail", accountId: "alice@example.com" } });
   expect(store.secret(workspace, `${api.id}:oauth-refresh`)).toBe("gm-refresh");
-  // The email sequencer's "Send from" lists it, and a send goes out with its token.
-  const { connectionsOfKind, gmailFor } = await import("../server/apps/connectors");
-  expect(connectionsOfKind(store, workspace, "gmail")).toEqual([{ id: api.id, name: "Alice@Example.com", connected: true }]);
-  expect(await gmailFor(store, workspace, api.id).send({ to: "bob@example.com", subject: "Hi", text: "Hello", messageId: "<x@orbytlink.com>" })).toEqual({ providerId: "m1", threadId: "t1", messageId: "<x@orbytlink.com>" });
-  const sent = calls.find((c) => c.url.endsWith("/messages/send"))!;
-  expect(sent.headers.get("authorization")).toBe("Bearer gm-token");
   // Someone who unticks "send" on Google's screen is asked to connect again.
   reply = (url) => (url === "https://oauth2.googleapis.com/token" ? Response.json({ access_token: "x", expires_in: 3600, scope: "https://www.googleapis.com/auth/gmail.readonly" }) : undefined);
   expect(decodeURIComponent(String((await connect("gmail")).done.headers.location))).toContain("both to send email and to read it");

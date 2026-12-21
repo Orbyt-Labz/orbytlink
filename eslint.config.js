@@ -11,6 +11,7 @@ export default ts.config(
       "test-results/**",
       "v0/**",
       "migration/**",
+      "runner/node_modules/**",
     ],
   },
   js.configs.recommended,
@@ -18,6 +19,13 @@ export default ts.config(
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: { globals: { process: "readonly", console: "readonly", setTimeout: "readonly", Buffer: "readonly", URL: "readonly" } },
+  },
+  {
+    // The apps runner: a Node supervisor, and the worker that runs in workerd.
+    files: ["runner/**/*.mjs", "runner/**/*.js"],
+    languageOptions: {
+      globals: Object.fromEntries(["process", "console", "setTimeout", "setInterval", "fetch", "AbortSignal", "Response", "Request", "Headers", "URL", "crypto"].map((n) => [n, "readonly"])),
+    },
   },
   {
     // The browser extension runs in Chrome, not in Node.

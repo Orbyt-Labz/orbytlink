@@ -1139,3 +1139,18 @@ a.primary, a.icon-button { display: inline-flex; align-items: center; justify-co
 .doc-body .chart-data summary { cursor: pointer; width: max-content; }
 .doc-body .chart-data .table { margin-top: 8px; }
 .doc-body .chart-error { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
+
+/* Apps: the short list under Apps in the sidebar, and an app's own page in a sandboxed frame. */
+.sidebar-apps { display: flex; flex-direction: column; gap: 2px; margin: 0 0 2px 18px; padding-left: 8px; border-left: 1px solid var(--border); }
+.sidebar-apps a { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--foreground); font-size: 14px; text-decoration: none; min-width: 0; }
+.sidebar-apps a span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-apps a:hover { background: var(--accent); }
+.sidebar-apps a.active { background: var(--active); }
+.sidebar-apps a.more { color: var(--muted-foreground); font-size: 12px; height: 28px; }
+.sidebar-apps .app-initial { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid var(--input); border-radius: 5px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--muted-foreground); font-size: 14px; text-decoration: none; }
+.back-link:hover { color: var(--foreground); }
+.app-frame { padding: 0; overflow: hidden; }
+.app-frame iframe { display: block; width: 100%; height: calc(100dvh - 200px); min-height: 480px; border: 0; background: #fff; }
+.app-log { padding: 16px 24px 24px; }
+.app-log pre { margin: 0; max-height: 60dvh; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--secondary); font: 12px/1.6 "Roboto Mono", monospace; white-space: pre-wrap; word-break: break-word; }

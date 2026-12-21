@@ -472,9 +472,8 @@ Dates take YYYY-MM-DD, today, yesterday or NdaysAgo. Unsure of a name? GET /prop
 Rows come back as dimensionValues and metricValues in the order asked for.`,
   },
   {
-    // Gmail, with the same Google OAuth client (YouTube's keys unless GMAIL_* are set). Apps send
-    // and watch replies with it (the email sequencer's "Send from"); agents may read mail through
-    // it, and send only if an admin makes the API read and write.
+    // Gmail, with the same Google OAuth client (YouTube's keys unless GMAIL_* are set). Agents and
+    // apps read mail through it, and send only if an admin makes the API read and write.
     id: "gmail",
     name: "Gmail",
     env: "GMAIL",
@@ -491,7 +490,7 @@ Rows come back as dimensionValues and metricValues in the order asked for.`,
     refresh: "standard",
     access: "read",
     async accounts(t) {
-      // Google lets people untick a permission on its consent screen; without both, apps can't work.
+      // Google lets people untick a permission on its consent screen; without both, sending and watching replies can't work.
       const granted = String(t.scope || "");
       if (granted && !(granted.includes("gmail.send") && granted.includes("gmail.readonly")))
         throw fail("Allow OrbytLink both to send email and to read it (to see replies) on Google's screen, then connect again.");
@@ -501,7 +500,7 @@ Rows come back as dimensionValues and metricValues in the order asked for.`,
       return [{ id: email.toLowerCase(), name: email, note: `Sends and reads email as ${email}.` }];
     },
     docsUrl: "https://developers.google.com/gmail/api/reference/rest",
-    note: "Send email from your Gmail address and see replies. Used as the sender of email sequences.",
+    note: "Send email from your Gmail address and see replies.",
     endpoints: [
       { method: "GET", path: "/messages", summary: "Find messages (q uses Gmail search, e.g. from:ann newer_than:7d; maxResults)" },
       { method: "GET", path: "/messages/{id}", summary: "One message (format=metadata or full)" },

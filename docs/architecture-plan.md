@@ -1,5 +1,8 @@
 # Micro-apps: Phase 2 architecture plan
 
+> **Superseded (2026-12-21).** Manifest apps, their runtime and DBOS were removed. Apps are now code
+> that Claude writes, run in the workerd apps runner (`runner/`, `server/codeapps/`). Kept as history.
+
 As of 2026-12-04. Follows `docs/analysis.md`. Phase 3 questions are at the end.
 
 **Decision (2026-12-04, owner): DBOS is the durable engine.** It runs as a TypeScript library inside the

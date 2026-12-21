@@ -388,3 +388,11 @@ export function Upload(p: IconProps) {
 export function ArrowLeft(p: IconProps) {
   return <Glyph {...p}><path d="M19 12H5M12 19l-7-7 7-7" /></Glyph>;
 }
+export function AppWindow(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="M2 8h20M6 4v4M10 4v4" />
+    </Glyph>
+  );
+}

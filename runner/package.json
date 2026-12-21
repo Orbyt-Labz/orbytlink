@@ -1,0 +1,8 @@
+{
+  "name": "orbytlink-apps-runner",
+  "private": true,
+  "type": "module",
+  "description": "Runs OrbytLink apps: workerd with one isolate per app version, and a SQLite Durable Object per app and workspace.",
+  "scripts": { "start": "node supervisor.mjs" },
+  "dependencies": { "workerd": "1.20261217.1" }
+}

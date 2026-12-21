@@ -356,10 +356,6 @@ async function callStep(store: Store, services: ServiceAdapters, identity: Ident
   if (safe?.isError) throw new Error(`${entry.connection.name} returned an error: ${textOf(safe).slice(0, 300)}`);
   return textOf(safe).slice(0, 100_000);
 }
-// The same call for an app's `tool` action (apps/connectors.ts), which runs outside a workflow run.
-export const callToolForApp = (store: Store, services: ServiceAdapters, identity: Identity, tool: string, args: Record<string, unknown>) =>
-  callStep(store, services, identity, tool, args, { deadline: Date.now() + 120_000, calls: 0, stack: [] });
-export { undelivered };
 function schemaFor(store: Store, identity: Identity, tool: string): Record<string, any> {
   if (tool === API_REQUEST_TOOL) return { query: { type: "object" }, body: {} };
   if (tool === AI_TOOL) return aiInputSchema.properties;

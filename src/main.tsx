@@ -1,4 +1,5 @@
 import React, {
+  Fragment,
   Suspense,
   lazy,
   useEffect,
@@ -43,6 +44,7 @@ import {
   Zap,
   Sparkles,
   ShieldCheck,
+  AppWindow,
 } from "./icons";
 import { catalog, segments, type Preset } from "./catalog";
 import { logoFiles } from "./brand-logos";
@@ -56,6 +58,7 @@ import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
 import { DocsPage, openDoc } from "./docs-list";
+import { AppsPage, AppView, SidebarApps, appOfPage, useApps } from "./apps-ui";
 import { SkillEditor } from "./skill-editor";
 import { googleSignInUrl, signupSource } from "./signup-source";
 import { apiCategories, apiPresets, type ApiPreset } from "./api-presets";
@@ -71,6 +74,7 @@ const nav = [
   ["Skills", BookOpen],
   ["Workflows", Workflow],
   ["Docs", FileText],
+  ["Apps", AppWindow],
   ["Connect agents", Zap],
   ["Team", Users],
   ["Activity", Activity],
@@ -289,7 +293,10 @@ export function App() {
     // Which agent is asking, readable before sign-in; an expired request carries an error instead.
     [authorizeInfo, setAuthorizeInfo] = useState<Data | null>(null),
     // A doc opened by its link (/d/<id>), kept across sign-in.
-    [docId] = useState<string | null>(docFromPath);
+    [docId] = useState<string | null>(docFromPath),
+    [appsChanged, setAppsChanged] = useState(0);
+  // The apps this person can open, for the Apps page and the sidebar; read again on navigation.
+  const apps = useApps(api, state?.identity?.workspace, `${appsChanged}:${page}`);
   const refresh = async () => {
     try {
       // Defaults keep the console usable against an older server that lacks newer fields.
@@ -590,7 +597,7 @@ export function App() {
     settings = s.settings[0],
     // Old links to #connect-claude still land on the renamed page.
     // Old links: #connect-claude is now Connect agents. #apis and #ai-models are Catalog views.
-    title = nav.find(([n]) => slug(n) === (page === "connect-claude" ? "connect-agents" : page === "apis" || page === "ai-models" || page === "browser" || page === "scraper" || page === "instant" || page === "social" ? "catalog" : page))?.[0] || "Connections",
+    title = nav.find(([n]) => slug(n) === (page === "connect-claude" ? "connect-agents" : page === "apis" || page === "ai-models" || page === "browser" || page === "scraper" || page === "instant" || page === "social" ? "catalog" : page.startsWith("app=") ? "apps" : page))?.[0] || "Connections",
     filtered = s.connections.filter((c: Data) =>
       `${c.name} ${c.description || ""} ${c.endpoint || ""}`
         .toLowerCase()
@@ -634,10 +641,13 @@ export function App() {
         </div>
         <nav aria-label="Gateway navigation">
           {nav.map(([name, Icon]) => (
-            <a href={`#${slug(name)}`} key={name} className={title === name ? "active" : ""} aria-current={title === name ? "page" : undefined} title={open ? undefined : name} aria-label={open ? undefined : name}>
-              <Icon size={16} />
-              {open && <span>{name}</span>}
-            </a>
+            <Fragment key={name}>
+              <a href={`#${slug(name)}`} className={title === name && !(name === "Apps" && appOfPage(page)) ? "active" : ""} aria-current={title === name ? "page" : undefined} title={open ? undefined : name} aria-label={open ? undefined : name}>
+                <Icon size={16} />
+                {open && <span>{name}</span>}
+              </a>
+              {name === "Apps" && open && <SidebarApps apps={apps.apps || []} current={appOfPage(page)} />}
+            </Fragment>
           ))}
         </nav>
         {open && (
@@ -659,7 +669,7 @@ export function App() {
         </header>
         <main className="workspace-main">
           {/* Connect agents opens with its own centred introduction instead of the page heading. */}
-          {title !== "Connect agents" && (
+          {title !== "Connect agents" && !appOfPage(page) && (
           <div className="page-heading">
             <div>
               <h1>{title}</h1>
@@ -670,6 +680,7 @@ export function App() {
                   Skills: "Instructions your agents follow for specific tasks.",
                   Workflows: "Multi-step tasks across your apps, run in one go.",
                   Docs: "Docs you and your agents write. Private until you share them.",
+                  Apps: "Apps built with Claude and hosted by OrbytLink, with their own data.",
                   "Connect agents": "Connect Claude, Codex, Cursor and any other MCP client to every app in this gateway.",
                   Team: s.org ? `Members of ${s.org.name}.` : "Share your apps with teammates.",
                   Activity: "Tool calls and changes.",
@@ -799,6 +810,12 @@ export function App() {
             />
           )}
           {title === "Docs" && <DocsPage state={s} call={api} />}
+          {title === "Apps" &&
+            (appOfPage(page) ? (
+              <AppView key={appOfPage(page)} id={appOfPage(page)} call={api} operator={!!apps.operator} onChanged={() => setAppsChanged((n) => n + 1)} />
+            ) : (
+              <AppsPage apps={apps.apps || []} error={apps.error} loaded={apps.loaded} runner={!!apps.runner} />
+            ))}
           {title === "Team" && (
             <TeamPage state={s} busy={busy} isAdmin={isAdmin} onDialog={setDialog} onRole={(m: Data, role: string) => act(() => api(`/org/members/${m.id}`, { role }, "PUT"), "Role updated", false)} onRevokeInvite={(i: Data) => act(() => api(`/org/invites/${i.id}`, {}, "DELETE"), "Invite revoked", false)} onResendInvite={(i: Data) => act(async () => { const invite = await api(`/org/invites/${i.id}/resend`, {}); if (!invite.emailed) setDialog({ type: "invite-link", data: invite }); return { toast: invite.emailed ? `Invite resent to ${invite.email}` : "Invite link renewed" }; }, "Invite resent", false)} />
           )}

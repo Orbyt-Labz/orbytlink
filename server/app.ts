@@ -35,12 +35,11 @@ import { clearCache, forgetState, forgetWorkflowData, listState, stepLogs } from
 import { continueRun, forgetResults, initializeWorkflows, lastResult, listedFor, manageable, resumeWorkflow, runWorkflow, saveWorkflow, unschedule, visibleTo } from "./workflows.js";
 import { apiCall, apiSchema, fetchDocs, fetchLogo, ingestDocs, publicApi } from "./apis.js";
 import { channelSummary } from "./social.js";
-import { configureAppRoutes, configurePublicAppRoutes } from "./apps/http.js";
-import { configureApps } from "./apps/runtime.js";
-import { initAppTables } from "./apps/store.js";
 import { configureFunctionRoutes } from "./functions.js";
 import { initDocTables } from "./docs/service.js";
 import { configureDocRoutes } from "./docs/tools.js";
+import { configureCodeAppRoutes, configurePublicCodeAppRoutes } from "./codeapps/http.js";
+import { initCodeAppTables } from "./codeapps/service.js";
 import {
   connectionSchema,
   settingsSchema,
@@ -75,7 +74,7 @@ export function createApp(
       );
       res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' https://sdk.cashfree.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://sdk.cashfree.com https://api.cashfree.com https://sandbox.cashfree.com; frame-src https://sdk.cashfree.com; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'self'; script-src 'self' https://sdk.cashfree.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://sdk.cashfree.com https://api.cashfree.com https://sandbox.cashfree.com; frame-src 'self' https://sdk.cashfree.com; frame-ancestors 'none'; base-uri 'none'",
       );
     }
     next();
@@ -98,6 +97,10 @@ export function createApp(
       cacheControl: false,
     }, (error) => error && next(error));
   });
+  // Apps written as code (codeapps/): their sandboxed pages at /a/<session>/, which take any body,
+  // and the calls the apps runner makes back. Before the JSON parser and the origin check.
+  initCodeAppTables(store);
+  configurePublicCodeAppRoutes(app, store, services, rateLimit({ windowMs: 60000, limit: 600 }));
   // The payment webhook is signed over the raw body, so keep it for that one route.
   app.use(express.json({ limit: "256kb", verify: (req: any, _res, buf) => { if (req.url?.startsWith("/api/payments/webhook") || req.url?.startsWith("/api/payments/dodo/webhook")) req.rawBody = buf.toString("utf8"); } }));
   app.use("/api", rateLimit({ windowMs: 60000, limit: 180 }));
@@ -179,12 +182,7 @@ export function createApp(
   });
   // The "Your browser" extension signs in with a pairing code, then its own device token.
   configureDevices(app, store, rateLimit({ windowMs: 60000, limit: 90 }));
-  // Apps (apps/): their tables, the runtime's store and services, and the public links (unsubscribe)
-  // and webhooks they publish.
-  initAppTables(store);
   initDocTables(store);
-  configureApps({ store, services });
-  configurePublicAppRoutes(app, store, rateLimit({ windowMs: 60000, limit: 30 }));
   async function verify(token: string): Promise<Identity> {
     let payload;
     try {
@@ -269,10 +267,10 @@ export function createApp(
       next();
     };
   configureOAuthRoutes(app, store, oauthKey, permit);
-  configureAppRoutes(app, store, permit);
   configureFunctionRoutes(app, store, permit);
   // Docs: the shared page /d/<id> and its editor (docs/). Access is per person, checked in docs/service.ts.
   configureDocRoutes(app, store, permit);
+  configureCodeAppRoutes(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(

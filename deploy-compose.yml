@@ -16,15 +16,14 @@ services:
       HOST: 0.0.0.0
       PORT: "3100"
       DATA_DIR: /app/data
+      # Apps written with Claude run in the runner service below; APPS_RUNNER_SECRET is in .env.
+      APPS_RUNNER_URL: http://runner:8787
     ports:
       - "127.0.0.1:3080:3100"
     volumes:
       - orbytlink-data:/app/data
       - orbytlink-backups:/app/backups
-    # Durable workflows (email sequences) keep their state in the postgres service below. Started
-    # first, but not waited on: the gateway runs without it, and sequences resume once it is up.
-    depends_on:
-      - postgres
+    networks: [default, apps]
     # Lets in-flight tool calls (up to two minutes) finish on deploy.
     stop_grace_period: 135s
     logging:
@@ -51,32 +50,35 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-  # Postgres for DBOS, the durable workflow engine: it holds only workflow state (checkpoints, timers,
-  # messages); all OrbytLink data stays in SQLite. Reachable only from the api container. In .env set
-  # POSTGRES_PASSWORD and DBOS_SYSTEM_DATABASE_URL=postgresql://orbytlink:<password>@postgres:5432/orbytlink_dbos
-  postgres:
-    image: postgres:17-alpine
-    container_name: OrbytLink-Postgres
+  # The apps runner: workerd with one isolate per app version and a SQLite database per app and
+  # workspace (in orbytlink-app-data). It is on the internal "apps" network only: it can reach the
+  # gateway (which checks every call) and nothing else, not the internet or the scraper.
+  # Set APPS_RUNNER_SECRET in .env (openssl rand -hex 32); the gateway sends it on every request.
+  runner:
+    build: ./runner
+    container_name: OrbytLink-Apps-Runner
     restart: unless-stopped
     environment:
-      POSTGRES_USER: orbytlink
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: orbytlink_dbos
+      APPS_RUNNER_SECRET: ${APPS_RUNNER_SECRET:?Set APPS_RUNNER_SECRET in .env}
+      GATEWAY_ADDRESS: api:3100
+      MAX_RSS_MB: "2500"
     volumes:
-      - orbytlink-postgres:/var/lib/postgresql/data
-    expose: ["5432"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U orbytlink -d orbytlink_dbos"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    stop_grace_period: 30s
+      - orbytlink-app-data:/data
+    networks: [apps]
+    expose: ["8787"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    mem_limit: 3g
+    cpus: 2
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+networks:
+  apps:
+    internal: true
 volumes:
   orbytlink-data:
   orbytlink-backups:
-  orbytlink-postgres:
+  orbytlink-app-data:

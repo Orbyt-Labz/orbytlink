@@ -10,8 +10,8 @@ import { checkService, chargeService } from "./service-charges.js";
 import { enabledApis } from "./gateway.js";
 
 // ── Functions: small pieces of code a workspace writes and OrbytLink runs ────
-// Like a Cloudflare Worker, but here: a function is JavaScript saved in the workspace (versioned,
-// like app manifests) that defines `async function run(input)`. Each call runs it in a fresh
+// Like a Cloudflare Worker, but here: a function is JavaScript saved in the workspace (versioned)
+// that defines `async function run(input)`. Each call runs it in a fresh
 // QuickJS engine compiled to WebAssembly, sealed off from the server: no file system, no process,
 // no Node APIs, no network of its own. What it can reach is what this file hands it:
 //   fetch(url, {method, headers, body})   HTTPS to public hosts allowed by OUTBOUND_HOSTS
@@ -128,7 +128,7 @@ export function removeFunction(store: Store, i: Identity, name: string) {
 
 // ── What a function can reach ────────────────────────────────────────────────
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
-async function guardedFetch(req: any) {
+export async function guardedFetch(req: any) {
   let u: URL;
   try {
     u = new URL(String(req?.url ?? ""));
