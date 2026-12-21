@@ -274,6 +274,50 @@ async function refresh(store: Store, w: string, c: Row): Promise<string> {
   }
 }
 
+// ── Connect from inside an app ───────────────────────────────────────────────
+// An app's page (sandboxed, no cookies) opens /a/<session>/__ol/connect/<platform> in a new
+// window. The flow waits here, keyed by its state, instead of in a cookie; the callback answers
+// with a page that closes itself. A restart or ten minutes drops it and they connect again.
+type AppConnect = { verifier: string; w: string; account: string; user: string; channel: string; send: boolean; exp: number };
+const appConnects = new Map<string, AppConnect>();
+export function startAppConnect(store: Store, identity: Identity, providerId: string, opts: { send?: boolean } = {}) {
+  const p = providerById(providerId);
+  if (!p) throw Object.assign(new Error("Unknown account type."), { status: 404 });
+  if (!providerConfigured(p)) throw conflict(`${p.name} isn't available on this server yet.`);
+  if (!identity.accountId || roleIn(store, identity.accountId, identity.workspace) !== "admin") throw Object.assign(new Error("Only a workspace admin can connect accounts."), { status: 403 });
+  const now = Date.now();
+  for (const [k, v] of appConnects) if (v.exp < now) appConnects.delete(k);
+  const state = b64(randomBytes(32));
+  const verifier = b64(randomBytes(48));
+  appConnects.set(state, { verifier, w: identity.workspace, account: identity.accountId, user: identity.user, channel: p.id, send: !!opts.send, exp: now + LIFETIME });
+  store.audit(identity.workspace, identity.user, "channel.connect-started", `${p.name} (from an app)`);
+  return authorizeUrl(p, redirectUri(), state, b64(createHash("sha256").update(verifier).digest()));
+}
+async function finishAppConnect(store: Store, flow: AppConnect, query: Record<string, unknown>) {
+  const p = providerById(flow.channel)!;
+  if (flow.exp < Date.now()) return { ok: false, message: "The sign-in took too long. Close this window and connect again." };
+  if (query.error) return { ok: false, message: query.error === "access_denied" ? "You cancelled the sign-in." : `${p.name} answered ${String(query.error).slice(0, 100)}.` };
+  if (typeof query.code !== "string") return { ok: false, message: `${p.name} sent no authorization code.` };
+  if (roleIn(store, flow.account, flow.w) !== "admin") return { ok: false, message: "Only a workspace admin can connect accounts." };
+  try {
+    const rows = await finishChannel(store, flow.w, flow.channel, query.code, redirectUri(), flow.verifier);
+    if (!Array.isArray(rows)) return { ok: false, message: "Choose the account in OrbytLink → Catalog → APIs instead." };
+    for (const r of rows) {
+      // Connected from an app to send with: allow sending (the admin asked for it).
+      if (flow.send && r.access !== "write") store.put(flow.w, "apis", { ...store.get(flow.w, "apis", r.id), access: "write" });
+      store.audit(flow.w, flow.user, "channel.connected", `${r.name} (from an app)`);
+    }
+    return { ok: true, message: `${rows.map((r) => r.channel?.account || r.name).join(", ")} is connected. You can close this window.` };
+  } catch (error) {
+    console.warn(`[social] ${flow.channel} sign-in from an app failed: ${(error as Error).message}`);
+    return { ok: false, message: (error as Error).message };
+  }
+}
+const resultPage = (ok: boolean, message: string) => {
+  const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ok ? "Connected" : "Not connected"}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;color:#191919}h1{font-size:20px;margin:0 0 8px}p{color:#555}</style></head><body><h1>${ok ? "Connected" : "Not connected"}</h1><p>${esc(message)}</p>${ok ? "<script>setTimeout(function(){window.close()},1500)</script>" : ""}</body></html>`;
+};
+
 function sign(key: string, value: string) {
   return b64(createHmac("sha256", key).update(value).digest());
 }
@@ -288,6 +332,13 @@ function readCookie(req: Request, name: string) {
 // without the Strict session cookie, so this route authenticates from the signed flow cookie.
 export function configureOAuthCallback(app: Express, store: Store, key: string, limit: RequestHandler) {
   app.get("/api/oauth/callback", limit, async (req, res) => {
+    // Started from inside an app: no cookie, the flow waits under its state.
+    const appFlow = typeof req.query.state === "string" ? appConnects.get(req.query.state) : undefined;
+    if (appFlow) {
+      appConnects.delete(String(req.query.state));
+      const r = await finishAppConnect(store, appFlow, req.query as Record<string, unknown>);
+      return void res.status(r.ok ? 200 : 400).type("html").send(resultPage(r.ok, r.message));
+    }
     // Every failure is logged with its reason, and a known connection keeps it (record + audit),
     // so a failed sign-in can be diagnosed after the fact. The reason also reaches the UI.
     let known: { w: string; id: string; name: string; user: string } | undefined;

@@ -67,6 +67,7 @@ it("offers the Google Analytics chart as an MCP App only once a property is conn
   expect(resources).toEqual([
     expect.objectContaining({ uri: "ui://orbytlink/analytics-chart", mimeType: "text/html;profile=mcp-app" }),
     expect.objectContaining({ uri: "ui://orbytlink/doc", mimeType: "text/html;profile=mcp-app" }),
+    expect.objectContaining({ uri: "ui://orbytlink/code-app", mimeType: "text/html;profile=mcp-app" }),
   ]);
 
   const start = await request("/api/channels/google-analytics/start", {});

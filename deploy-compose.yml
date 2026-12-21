@@ -18,11 +18,14 @@ services:
       DATA_DIR: /app/data
       # Apps written with Claude run in the runner service below; APPS_RUNNER_SECRET is in .env.
       APPS_RUNNER_URL: http://runner:8787
+      APPS_DATA_DIR: /app/app-data
     ports:
       - "127.0.0.1:3080:3100"
     volumes:
       - orbytlink-data:/app/data
       - orbytlink-backups:/app/backups
+      # The apps runner's databases, so the nightly backup copies them too (scripts/backup.mjs).
+      - orbytlink-app-data:/app/app-data
     networks: [default, apps]
     # Lets in-flight tool calls (up to two minutes) finish on deploy.
     stop_grace_period: 135s

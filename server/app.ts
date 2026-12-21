@@ -100,7 +100,7 @@ export function createApp(
   // Apps written as code (codeapps/): their sandboxed pages at /a/<session>/, which take any body,
   // and the calls the apps runner makes back. Before the JSON parser and the origin check.
   initCodeAppTables(store);
-  configurePublicCodeAppRoutes(app, store, services, rateLimit({ windowMs: 60000, limit: 600 }));
+  configurePublicCodeAppRoutes(app, store, services, rateLimit({ windowMs: 60000, limit: 600 }), rateLimit({ windowMs: 60000, limit: 300 }));
   // The payment webhook is signed over the raw body, so keep it for that one route.
   app.use(express.json({ limit: "256kb", verify: (req: any, _res, buf) => { if (req.url?.startsWith("/api/payments/webhook") || req.url?.startsWith("/api/payments/dodo/webhook")) req.rawBody = buf.toString("utf8"); } }));
   app.use("/api", rateLimit({ windowMs: 60000, limit: 180 }));

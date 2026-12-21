@@ -1154,3 +1154,17 @@ a.primary, a.icon-button { display: inline-flex; align-items: center; justify-co
 .app-frame iframe { display: block; width: 100%; height: calc(100dvh - 200px); min-height: 480px; border: 0; background: #fff; }
 .app-log { padding: 16px 24px 24px; }
 .app-log pre { margin: 0; max-height: 60dvh; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--secondary); font: 12px/1.6 "Roboto Mono", monospace; white-space: pre-wrap; word-break: break-word; }
+/* Apps: draft frame, full-screen page, settings */
+.app-frame.draft, .apppage-frame.draft { outline: 2px dashed var(--border); outline-offset: -2px; }
+.apppage { min-height: 100dvh; display: flex; flex-direction: column; background: var(--background); }
+.apppage-frame { flex: 1; display: flex; }
+.apppage-frame iframe { flex: 1; width: 100%; min-height: calc(100dvh - 61px); border: 0; background: #fff; }
+.app-settings { display: flex; flex-direction: column; gap: 20px; padding: 16px 24px 24px; }
+.app-settings-section h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+.app-settings-section > p { margin: 0 0 8px; font-size: 12px; }
+.app-settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.app-settings-row > span { flex: 1; min-width: 160px; }
+.app-settings-row input { flex: 1; min-width: 140px; border: 1px solid var(--input); border-radius: 7px; background: var(--background); padding: 8px 10px; font-size: 14px; }
+.app-settings-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.app-public-url { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--secondary); }
+.docs-table.compact td, .docs-table.compact th { padding-top: 8px; padding-bottom: 8px; }

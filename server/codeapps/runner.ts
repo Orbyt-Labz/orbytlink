@@ -3,16 +3,35 @@ import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
 import type { ServiceAdapters } from "../adapters.js";
 import { identityFor } from "../orgs.js";
-import { callGatewayTool } from "../gateway.js";
+import { callGatewayTool, enabledApis } from "../gateway.js";
 import { guardedFetch } from "../functions.js";
-import { addLog, appFiles, AppError, canUse, dataWorkspace, getApp, type CodeApp } from "./service.js";
+import { origin } from "../mcp-oauth.js";
+import {
+  addLog,
+  appCode,
+  AppError,
+  canEdit,
+  canUse,
+  checkMeta,
+  dataWorkspace,
+  getApp,
+  publicTag,
+  readSecret,
+  setVersionMeta,
+  versionFor,
+  type CodeApp,
+  type Meta,
+  type Mode,
+} from "./service.js";
+import { cancelJob, getJob, recordStep, startJob } from "./jobs.js";
 
 // ── Talking to the apps runner ───────────────────────────────────────────────
 // The gateway sends each request for an app to the runner (APPS_RUNNER_URL) with a pass it signed:
-// which app and version, whose workspace's data, and who is using it. The runner keeps the pass out
-// of the app's reach and shows it back on every call the app makes to /internal/apps/*, where it is
-// checked again. A pass lasts five minutes; a person's own link to an app (/a/<session>/) lasts
-// twelve hours and is checked against their current membership each time it is used.
+// which app and version, whose workspace's data (live, or the draft's test data), and who it runs
+// as. The runner keeps the pass out of the app's reach and shows it back on every call the app
+// makes to /internal/apps/*, where it is checked again. A pass lasts five minutes; a person's own
+// link to an app (/a/<session>/) lasts twelve hours and is checked against their current
+// membership each time it is used.
 
 const runnerUrl = () => process.env.APPS_RUNNER_URL?.replace(/\/$/, "");
 const runnerSecret = () => process.env.APPS_RUNNER_SECRET || "";
@@ -20,11 +39,15 @@ export const runnerReady = () => !!runnerUrl() && runnerSecret().length >= 16;
 
 const CAP_MS = 5 * 60_000;
 const SESSION_MS = 12 * 3600_000;
-const REQUEST_MS = 30_000;
+export const REQUEST_MS = 30_000;
+export const JOB_MS = 120_000;
 const MAX_BODY = 2_000_000;
 
-type Cap = { a: string; v: number; w: string; u: string; e: number };
-type Session = { a: string; w: string; u: string; e: number };
+// What a request runs: a person's request, a public one, a background job, a look at what the
+// code declares, or emptying the draft's test data. m is live or draft; j the job being run.
+export type Kind = "fetch" | "public" | "job" | "describe" | "reset";
+type Cap = { a: string; v: number; w: string; u: string; m: Mode; k: Kind; j?: string; e: number };
+type Session = { a: string; w: string; u: string; m: Mode; f?: 1; e: number };
 
 const mac = (store: Store, kind: string, payload: string) => createHmac("sha256", store.key).update(`codeapp:${kind}:${payload}`).digest("base64url");
 function seal(store: Store, kind: string, data: object) {
@@ -46,14 +69,20 @@ function open<T extends { e: number }>(store: Store, kind: string, token: string
 }
 
 // The person a pass or session stands for, as they are now: undefined once they left the workspace.
-function personIn(store: Store, email: string, workspace: string): Identity | undefined {
+export function personIn(store: Store, email: string, workspace: string): Identity | undefined {
+  if (!email) return;
   const account = store.db.prepare("SELECT * FROM accounts WHERE email=? AND disabled=0").get(email) as any;
-  return account ? identityFor(store, account, workspace) : undefined;
+  const who = account ? identityFor(store, account, workspace) : undefined;
+  return who && { ...who, accountId: account.id };
 }
 
-export function sessionFor(store: Store, i: Identity, a: CodeApp) {
+// A person's link to an app. Only builders get the draft. An embed link (f) may be framed by
+// another site, for the app's view inside Claude; any other is framed only by OrbytLink.
+export function sessionFor(store: Store, i: Identity, a: CodeApp, opts: { mode?: Mode; embed?: boolean } = {}) {
   if (!canUse(store, i, a)) throw new AppError("No such app, or you can't open it", 404);
-  return seal(store, "session", { a: a.id, w: i.workspace, u: i.user, e: Date.now() + SESSION_MS } satisfies Session);
+  const mode = opts.mode ?? (a.live_version == null ? "draft" : "live");
+  if (mode === "draft" && !canEdit(store, i, a)) throw new AppError("Only the app's builders can open its draft", 403);
+  return seal(store, "session", { a: a.id, w: i.workspace, u: i.user, m: mode, ...(opts.embed ? { f: 1 } : {}), e: Date.now() + SESSION_MS } satisfies Session);
 }
 export function readSession(store: Store, token: string) {
   const s = open<Session>(store, "session", token);
@@ -61,30 +90,44 @@ export function readSession(store: Store, token: string) {
   const app = getApp(store, s.a);
   const who = personIn(store, s.u, s.w);
   if (!app || !who || !canUse(store, who, app)) return;
-  return { app, identity: who };
+  const mode: Mode = s.m === "draft" && canEdit(store, who, app) ? "draft" : "live";
+  if (mode === "live" && app.live_version == null) return;
+  return { app, identity: who, mode, embed: s.f === 1 };
 }
 
 export type AppRequest = { method: string; path: string; headers: Record<string, string>; body?: Buffer };
 export type AppResponse = { status: number; headers: Record<string, string>; body: Buffer };
+export type Run = { app: CodeApp; workspace: string; user: string; identity?: Identity; mode: Mode; kind?: Kind; job?: string; base?: string };
 
-// Run one request through an app, as `identity`. base is where the app is mounted, for its links.
-export async function invoke(store: Store, identity: Identity, app: CodeApp, req: AppRequest, base = "/"): Promise<AppResponse> {
+export const publicUrl = (store: Store, app: string, workspace: string) => `${origin()}/p/${publicTag(store, app, workspace)}/`;
+const ascii = (s: string) => s.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+// Run one request through an app.
+export async function invoke(store: Store, run: Run, req: AppRequest): Promise<AppResponse> {
   if (!runnerReady()) throw new AppError("Apps can't run yet: the apps runner isn't set up on this server (APPS_RUNNER_URL)", 503);
-  const workspace = dataWorkspace(identity, app);
-  const cap = seal(store, "cap", { a: app.id, v: app.version, w: workspace, u: identity.user, e: Date.now() + CAP_MS } satisfies Cap);
+  const { app, workspace, mode } = run;
+  const kind = run.kind ?? "fetch";
+  const version = versionFor(app, mode);
+  if (version == null) throw new AppError("This app hasn't been deployed yet", 409);
+  const cap = seal(store, "cap", { a: app.id, v: version, w: workspace, u: run.user, m: mode, k: kind, ...(run.job ? { j: run.job } : {}), e: Date.now() + CAP_MS } satisfies Cap);
   const headers: Record<string, string> = {};
-  for (const [k, v] of Object.entries(req.headers)) if (/^(accept|accept-language|content-type|if-none-match|range)$/i.test(k)) headers[k] = v;
-  const user = { email: identity.user, name: identity.displayName ?? null, workspace: identity.workspaceName ?? null, admin: identity.permissions.includes("configure") };
+  for (const [k, v] of Object.entries(req.headers)) if (/^(accept|accept-language|content-type|if-none-match|range|user-agent)$/i.test(k)) headers[k] = v;
+  const i = run.identity;
+  const user = kind === "public" || !i ? null : { email: i.user, name: i.displayName ?? null, workspace: i.workspaceName ?? null, admin: i.permissions.includes("configure") };
   Object.assign(headers, {
     "x-ol-runner": runnerSecret(),
     "x-ol-app": app.id,
-    "x-ol-version": String(app.version),
-    "x-ol-workspace": workspace,
+    "x-ol-version": String(version),
+    "x-ol-db": `${workspace}${mode === "draft" ? ":draft" : ""}`,
+    "x-ol-kind": kind,
+    "x-ol-mode": mode,
     "x-ol-cap": cap,
-    "x-ol-user": JSON.stringify(user).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`),
-    "x-ol-base": base,
+    "x-ol-user": ascii(JSON.stringify(user)),
+    "x-ol-base": run.base ?? "/",
+    "x-ol-public": publicUrl(store, app.id, workspace),
   });
   const path = req.path.startsWith("/") ? req.path : `/${req.path}`;
+  const limit = kind === "job" ? JOB_MS : REQUEST_MS;
   let r: Response;
   try {
     r = await fetch(`${runnerUrl()}${path}`, {
@@ -92,12 +135,12 @@ export async function invoke(store: Store, identity: Identity, app: CodeApp, req
       headers,
       body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body?.length ? new Uint8Array(req.body) : undefined,
       redirect: "manual",
-      signal: AbortSignal.timeout(REQUEST_MS),
+      signal: AbortSignal.timeout(limit),
     });
   } catch (error) {
     const timeout = (error as Error)?.name === "TimeoutError";
-    addLog(store, app.id, workspace, identity.user, "error", timeout ? `A request to ${path} took longer than ${REQUEST_MS / 1000} s` : `The apps runner could not be reached: ${(error as Error).message}`);
-    throw new AppError(timeout ? `The app took longer than ${REQUEST_MS / 1000} s to answer` : "The apps runner is not answering; try again in a moment", 504);
+    addLog(store, app.id, workspace, run.user, "error", timeout ? `${kind === "job" ? `Job ${run.job}` : `A request to ${path}`} took longer than ${limit / 1000} s` : `The apps runner could not be reached: ${(error as Error).message}`);
+    throw new AppError(timeout ? `The app took longer than ${limit / 1000} s to answer` : "The apps runner is not answering; try again in a moment", 504);
   }
   const body = Buffer.from(await r.arrayBuffer());
   if (body.length > 10 * MAX_BODY) throw new AppError("The app's answer is too large", 502);
@@ -106,6 +149,27 @@ export async function invoke(store: Store, identity: Identity, app: CodeApp, req
     if (/^(content-type|content-disposition|cache-control|etag|last-modified|location)$/i.test(k)) out[k] = v;
   });
   return { status: r.status, headers: out, body };
+}
+
+// What a version's code declares: read by the runner, checked, and kept with the version.
+export async function describeVersion(store: Store, app: CodeApp, mode: Mode, identity: Identity): Promise<{ meta: Meta; problems: string[] }> {
+  const r = await invoke(store, { app, workspace: dataWorkspace(identity, app), user: identity.user, identity, mode, kind: "describe" }, { method: "GET", path: "/", headers: {} });
+  let raw: any;
+  try {
+    raw = JSON.parse(r.body.toString());
+  } catch {
+    raw = undefined;
+  }
+  if (r.status !== 200 || !raw || raw.error) throw new AppError(`The app's code didn't load: ${raw?.error || r.body.toString().slice(0, 500)}`);
+  const checked = checkMeta(raw);
+  setVersionMeta(store, app.id, versionFor(app, mode)!, checked.meta);
+  return checked;
+}
+
+// Empty the draft's test database.
+export async function resetTestData(store: Store, app: CodeApp, identity: Identity) {
+  const r = await invoke(store, { app, workspace: dataWorkspace(identity, app), user: identity.user, identity, mode: "draft", kind: "reset" }, { method: "POST", path: "/", headers: {} });
+  if (r.status !== 200) throw new AppError(`The test data couldn't be emptied: ${r.body.toString().slice(0, 300)}`, 502);
 }
 
 // ── What the runner asks of the gateway on an app's behalf ───────────────────
@@ -125,9 +189,22 @@ export function readCap(store: Store, token: unknown) {
 
 export function codeFor(store: Store, token: unknown) {
   const x = readCap(store, token);
-  const files = x && appFiles(store, x.app.id, x.cap.v);
-  if (!files) throw new AppError("Not found", 404);
-  return { files };
+  const code = x && appCode(store, x.app.id, x.cap.v);
+  if (!code) throw new AppError("Not found", 404);
+  return code;
+}
+
+// The accounts of one kind connected in a workspace that an app can use with orbytlink__api_request.
+export function accountsOf(store: Store, workspace: string, kind: string) {
+  return enabledApis(store, workspace)
+    .filter((x) => x.api.channel?.provider === kind)
+    .map((x) => ({
+      api: x.slug,
+      account: String(x.api.channel.account ?? ""),
+      name: String(x.api.name ?? ""),
+      canSend: x.api.access === "write",
+      connected: !!x.api.hasKey && !x.api.channel.error,
+    }));
 }
 
 export async function rpc(store: Store, services: ServiceAdapters, token: unknown, method: unknown, args: any): Promise<unknown> {
@@ -135,40 +212,56 @@ export async function rpc(store: Store, services: ServiceAdapters, token: unknow
   if (!x) throw new AppError("This request has expired", 401);
   const { cap, app } = x;
   const who = () => {
+    if (!cap.u) throw new AppError("Nobody runs this app in the background in this workspace, so it can't call tools or start jobs here. Turn on background running in OrbytLink → Apps → the app → Settings.", 403);
     const i = personIn(store, cap.u, cap.w);
-    if (!i) throw new AppError("The person using this app is no longer in that workspace", 403);
+    if (!i) throw new AppError("The person this app runs as is no longer in that workspace", 403);
     return i;
   };
-  if (method === "log") {
-    addLog(store, app.id, cap.w, cap.u, String(args?.level), String(args?.message ?? ""));
-    return { ok: true };
-  }
-  if (method === "tool") {
-    const name = String(args?.name ?? "");
-    if (!name || NOT_FOR_APPS.test(name)) throw new AppError(`Apps can't call ${name || "that tool"}`, 403);
-    const i = who();
-    if (!i.permissions.includes("call")) throw new AppError("This person can't call tools", 403);
-    const result: any = await callGatewayTool(store, services, i, name, args?.args && typeof args.args === "object" ? args.args : {});
-    const text = (result?.content || [])
-      .filter((c: any) => c?.type === "text")
-      .map((c: any) => c.text)
-      .join("\n");
-    let data: unknown = result?.structuredContent;
-    if (data === undefined)
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = undefined;
-      }
-    return { ok: !result?.isError, text, data: data ?? null };
-  }
-  if (method === "http") {
-    who();
-    try {
-      return await guardedFetch(args);
-    } catch (error) {
-      throw new AppError((error as Error).message.replace(/^fetch: /, "http: "));
+  const test = cap.m === "draft" ? "(test) " : "";
+  switch (method) {
+    case "log":
+      addLog(store, app.id, cap.w, cap.u, String(args?.level), test + String(args?.message ?? ""));
+      return { ok: true };
+    case "tool": {
+      const name = String(args?.name ?? "");
+      if (!name || NOT_FOR_APPS.test(name)) throw new AppError(`Apps can't call ${name || "that tool"}`, 403);
+      const i = who();
+      if (!i.permissions.includes("call")) throw new AppError("This person can't call tools", 403);
+      const result: any = await callGatewayTool(store, services, i, name, args?.args && typeof args.args === "object" ? args.args : {});
+      const text = (result?.content || [])
+        .filter((c: any) => c?.type === "text")
+        .map((c: any) => c.text)
+        .join("\n");
+      let data: unknown = result?.structuredContent;
+      if (data === undefined)
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = undefined;
+        }
+      return { ok: !result?.isError, text, data: data ?? null };
     }
+    case "http":
+      who();
+      try {
+        return await guardedFetch(args);
+      } catch (error) {
+        throw new AppError((error as Error).message.replace(/^fetch: /, "http: "));
+      }
+    case "secret":
+      return readSecret(store, app.id, cap.w, String(args?.name ?? "")) ?? null;
+    case "accounts":
+      return accountsOf(store, cap.w, String(args?.kind ?? "gmail"));
+    case "job.start":
+      who();
+      return startJob(store, { app: app.id, workspace: cap.w, mode: cap.m, user: cap.u, name: args?.name, input: args?.input, key: args?.key, delay: args?.delay });
+    case "job.get":
+      return getJob(store, app.id, cap.w, cap.m, String(args?.job ?? ""));
+    case "job.cancel":
+      return cancelJob(store, app.id, cap.w, cap.m, String(args?.job ?? ""));
+    case "step":
+      if (cap.k !== "job" || !cap.j) throw new AppError("Steps are only for jobs");
+      return recordStep(store, app.id, cap.w, cap.j, args);
   }
   throw new AppError(`Unknown method ${String(method).slice(0, 40)}`);
 }

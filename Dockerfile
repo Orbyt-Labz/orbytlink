@@ -13,7 +13,7 @@ COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/build ./build
 COPY --from=builder --chown=node:node /app/scripts ./scripts
-RUN mkdir -p /app/data /app/backups && chown node:node /app/data /app/backups
+RUN mkdir -p /app/data /app/backups /app/app-data && chown node:node /app/data /app/backups /app/app-data
 USER node
 EXPOSE 3100
 VOLUME ["/app/data", "/app/backups"]

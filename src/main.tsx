@@ -58,7 +58,7 @@ import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
 import { DocsPage, openDoc } from "./docs-list";
-import { AppsPage, AppView, SidebarApps, appOfPage, useApps } from "./apps-ui";
+import { AppFullPage, AppsPage, AppView, SidebarApps, appFromPath, appOfPage, useApps } from "./apps-ui";
 import { SkillEditor } from "./skill-editor";
 import { googleSignInUrl, signupSource } from "./signup-source";
 import { apiCategories, apiPresets, type ApiPreset } from "./api-presets";
@@ -294,6 +294,8 @@ export function App() {
     [authorizeInfo, setAuthorizeInfo] = useState<Data | null>(null),
     // A doc opened by its link (/d/<id>), kept across sign-in.
     [docId] = useState<string | null>(docFromPath),
+    // An app opened full screen by its link (/apps/<id>).
+    [fullApp] = useState<string | null>(appFromPath),
     [appsChanged, setAppsChanged] = useState(0);
   // The apps this person can open, for the Apps page and the sidebar; read again on navigation.
   const apps = useApps(api, state?.identity?.workspace, `${appsChanged}:${page}`);
@@ -544,7 +546,7 @@ export function App() {
           )
         }
         clearError={() => setError("")}
-        notice={authorizeInfo?.client ? `Sign in to connect ${authorizeInfo.client} to OrbytLink.` : docId ? "Sign in to open the doc shared with you. Use the email address it was shared with." : undefined}
+        notice={authorizeInfo?.client ? `Sign in to connect ${authorizeInfo.client} to OrbytLink.` : docId ? "Sign in to open the doc shared with you. Use the email address it was shared with." : fullApp ? "Sign in to open the app." : undefined}
         dark={dark(appearance)}
         onToggleTheme={() => changeTheme(dark(appearance) ? "light" : "dark")}
       />
@@ -570,6 +572,7 @@ export function App() {
         onSignOut={() => act(() => api("/session/logout", {}), "Signed out")}
       />
     );
+  if (fullApp && !authorizeId) return <AppFullPage id={fullApp} call={api} />;
   if (docId)
     return (
       <>

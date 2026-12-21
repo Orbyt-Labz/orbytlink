@@ -5,6 +5,8 @@ import { checkService, chargeService } from "./service-charges.js";
 import { API_CALL } from "./catalog.js";
 import { ANALYTICS_HTML } from "./mcp-apps-ui.js";
 import { DOC_HTML, DOC_UI } from "./docs/ui.js";
+import { CODE_APP_HTML, CODE_APP_UI } from "./codeapps/ui.js";
+import { origin } from "./mcp-oauth.js";
 
 // MCP Apps (the io.modelcontextprotocol/ui extension): a tool names a ui:// resource in its _meta,
 // and hosts that support it (Claude, ChatGPT, VS Code…) render that HTML in a sandboxed frame
@@ -34,12 +36,25 @@ const resources = [
     // Claude opens a doc in its side panel, as it does its own artifacts (where the panel is on).
     preferredDisplayMode: "fullscreen",
   },
+  {
+    uri: CODE_APP_UI,
+    name: "code-app",
+    title: "OrbytLink app",
+    description: "An app hosted by OrbytLink, shown in a frame: use it here, or open it beside the chat.",
+    html: CODE_APP_HTML,
+    // The app itself is a page on OrbytLink's own origin, in a frame.
+    frameDomains: true,
+  },
 ];
 export const uiResources = () => resources.map(({ uri, name, title, description }) => ({ uri, name, title, description, mimeType: UI_MIME }));
 export function readUiResource(uri: string) {
   const r = resources.find((x) => x.uri === uri);
   if (!r) return undefined;
-  const ui = { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] }, ...("preferredDisplayMode" in r ? { preferredDisplayMode: r.preferredDisplayMode } : {}) };
+  const ui = {
+    prefersBorder: true,
+    csp: { connectDomains: [], resourceDomains: [], ...("frameDomains" in r ? { frameDomains: [origin()] } : {}) },
+    ...("preferredDisplayMode" in r ? { preferredDisplayMode: r.preferredDisplayMode } : {}),
+  };
   return { contents: [{ uri: r.uri, mimeType: UI_MIME, text: r.html, _meta: { ui } }] };
 }
 
