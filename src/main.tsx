@@ -59,6 +59,7 @@ import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
 import { DocsPage, openDoc } from "./docs-list";
 import { AppFullPage, AppsPage, AppView, SidebarApps, appFromPath, appOfPage, useApps } from "./apps-ui";
+import { OutreachPage, isOutreachPath } from "./outreach-page";
 import { SkillEditor } from "./skill-editor";
 import { googleSignInUrl, signupSource } from "./signup-source";
 import { apiCategories, apiPresets, type ApiPreset } from "./api-presets";
@@ -296,6 +297,8 @@ export function App() {
     [docId] = useState<string | null>(docFromPath),
     // An app opened full screen by its link (/apps/<id>).
     [fullApp] = useState<string | null>(appFromPath),
+    // Outreach, on its own page (/outreach).
+    [outreach] = useState<boolean>(isOutreachPath),
     [appsChanged, setAppsChanged] = useState(0);
   // The apps this person can open, for the Apps page and the sidebar; read again on navigation.
   const apps = useApps(api, state?.identity?.workspace, `${appsChanged}:${page}`);
@@ -546,7 +549,7 @@ export function App() {
           )
         }
         clearError={() => setError("")}
-        notice={authorizeInfo?.client ? `Sign in to connect ${authorizeInfo.client} to OrbytLink.` : docId ? "Sign in to open the doc shared with you. Use the email address it was shared with." : fullApp ? "Sign in to open the app." : undefined}
+        notice={authorizeInfo?.client ? `Sign in to connect ${authorizeInfo.client} to OrbytLink.` : docId ? "Sign in to open the doc shared with you. Use the email address it was shared with." : fullApp ? "Sign in to open the app." : outreach ? "Sign in to open Outreach." : undefined}
         dark={dark(appearance)}
         onToggleTheme={() => changeTheme(dark(appearance) ? "light" : "dark")}
       />
@@ -573,6 +576,19 @@ export function App() {
       />
     );
   if (fullApp && !authorizeId) return <AppFullPage id={fullApp} call={api} />;
+  if (outreach && !authorizeId)
+    return (
+      <>
+        <OutreachPage call={api} workspaceName={state.identity.workspaceName} notify={setToast} />
+        {toast && (
+          <div className="toast" role="status">
+            <Check size={17} />
+            {toast}
+            <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast("")}><X size={14} /></button>
+          </div>
+        )}
+      </>
+    );
   if (docId)
     return (
       <>

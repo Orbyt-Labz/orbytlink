@@ -1168,3 +1168,70 @@ a.primary, a.icon-button { display: inline-flex; align-items: center; justify-co
 .app-settings-list { margin: 0; padding-left: 18px; font-size: 14px; }
 .app-public-url { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--secondary); }
 .docs-table.compact td, .docs-table.compact th { padding-top: 8px; padding-bottom: 8px; }
+/* Outreach (/outreach): a page of its own like a doc, with its sections in the bar */
+.outreach-nav { display: flex; align-items: center; gap: 2px; overflow-x: auto; }
+.outreach-nav a { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; color: var(--foreground); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.outreach-nav a:hover { background: var(--accent); }
+.outreach-nav a.active { background: var(--active); }
+.outreach-main { display: flex; flex-direction: column; gap: 20px; max-width: 1152px; margin: 0 auto; padding: 32px 16px 80px; }
+.outreach-main .page-heading { margin: 0; }
+.outreach-main .info-row { margin: 0; }
+.outreach-main .segmented { align-self: flex-start; }
+.outreach-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.outreach-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; }
+.outreach-stat strong { font-size: 16px; font-weight: 600; }
+.outreach-stat small { font-size: 12px; color: var(--muted-foreground); }
+.outreach-steps { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.outreach-step { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.outreach-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; }
+.outreach-step-head .icon-button { margin-left: auto; }
+.outreach-step input:not([type=number]), .outreach-step textarea, .outreach-setting textarea, .outreach-message input, .outreach-message textarea, .outreach-inline-form input, .outreach-setting > input, .outreach-window input, .outreach-setting select, .outreach-step select, .inline-field input {
+  border: 1px solid var(--input); border-radius: 8px; background: var(--background); padding: 8px 12px; font-size: 14px; color: var(--foreground); font-family: inherit;
+}
+.outreach-step textarea, .outreach-message textarea, .outreach-setting textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.inline-field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted-foreground); }
+.inline-field input { width: 72px; }
+.outreach-settings { display: flex; flex-direction: column; }
+.outreach-setting { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.outreach-setting:last-child { border-bottom: 0; }
+.outreach-setting > div:first-child { display: flex; flex-direction: column; gap: 2px; max-width: 460px; }
+.outreach-setting > div:first-child small { color: var(--muted-foreground); font-size: 12px; }
+.outreach-setting > input { width: 120px; }
+.outreach-setting.wide { flex-direction: column; align-items: stretch; gap: 8px; }
+.outreach-setting.wide select { align-self: flex-start; }
+.outreach-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: flex-end; }
+.outreach-checks.column { flex-direction: column; align-items: flex-start; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.check input { accent-color: var(--foreground); }
+.outreach-window { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 560px; }
+.outreach-days { display: flex; gap: 10px; flex-basis: 100%; justify-content: flex-end; }
+.outreach-save { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--border); }
+.outreach-danger { display: flex; justify-content: flex-end; }
+.text-button.danger, .secondary.danger { color: var(--destructive); }
+.outreach-messages { display: flex; flex-direction: column; gap: 12px; }
+.outreach-message { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
+.outreach-message header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.outreach-message header small { display: block; font-size: 12px; color: var(--muted-foreground); margin-top: 2px; }
+.outreach-message-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.outreach-preview b { display: block; font-weight: 500; margin-bottom: 6px; }
+.outreach-preview pre { margin: 0 0 8px; font: 14px/1.5 inherit; font-family: inherit; white-space: pre-wrap; color: var(--muted-foreground); }
+.outreach-snippet { max-width: 480px; white-space: normal; }
+.outreach-snippet small { display: inline; }
+.outreach-inline-form { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.outreach-inline-form input { flex: 1; }
+.outreach-pad, .outreach-more { padding: 12px 16px; margin: 0; }
+.outreach-preview-table { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; max-height: 200px; }
+.outreach-preview-table td, .outreach-preview-table th { white-space: nowrap; }
+@media (max-width: 900px) {
+  .outreach .docpage-bar { flex-wrap: wrap; }
+  .outreach-nav { order: 3; flex-basis: 100%; }
+  .outreach-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .outreach-setting { flex-direction: column; align-items: stretch; }
+  .outreach-checks, .outreach-window, .outreach-days { justify-content: flex-start; }
+}
+.apps-hint { padding: 12px 16px; margin: 0; }
+.outreach-main select { height: 40px; padding: 0 32px 0 12px; border: 1px solid var(--input); border-radius: 8px; background-color: var(--background); color: var(--foreground); font-size: 14px; }
+.outreach-main .section-heading select, .outreach-step select { height: 32px; }
+.outreach-main td.row-actions { display: table-cell; text-align: right; }
+.outreach-main .check-cell { width: 44px; padding-right: 0; }
+.outreach-main .check-cell input, .outreach-checks input { accent-color: var(--foreground); }

@@ -124,7 +124,7 @@ it("shows only gateway screens, with no chat or agent features", async () => {
     expect(document.querySelector("h1")?.textContent).toBe(heading);
   }
   const text = document.body.textContent || "";
-  for (const gone of ["Chat", "Outreach", "Runs & approvals"])
+  for (const gone of ["Chat", "Runs & approvals"])
     expect(text).not.toContain(gone);
 });
 it("saves a connection without revealing its credential", async () => {

@@ -40,6 +40,8 @@ import { initDocTables } from "./docs/service.js";
 import { configureDocRoutes } from "./docs/tools.js";
 import { configureCodeAppRoutes, configurePublicCodeAppRoutes } from "./codeapps/http.js";
 import { initCodeAppTables } from "./codeapps/service.js";
+import { initOutreachTables } from "./outreach/service.js";
+import { configureOutreachRoutes, configurePublicOutreachRoutes } from "./outreach/http.js";
 import {
   connectionSchema,
   settingsSchema,
@@ -101,6 +103,9 @@ export function createApp(
   // and the calls the apps runner makes back. Before the JSON parser and the origin check.
   initCodeAppTables(store);
   configurePublicCodeAppRoutes(app, store, services, rateLimit({ windowMs: 60000, limit: 600 }), rateLimit({ windowMs: 60000, limit: 300 }));
+  // Outreach (outreach/): the unsubscribe and open-tracking links in every email, public.
+  initOutreachTables(store);
+  configurePublicOutreachRoutes(app, store, rateLimit({ windowMs: 60000, limit: 300 }));
   // The payment webhook is signed over the raw body, so keep it for that one route.
   app.use(express.json({ limit: "256kb", verify: (req: any, _res, buf) => { if (req.url?.startsWith("/api/payments/webhook") || req.url?.startsWith("/api/payments/dodo/webhook")) req.rawBody = buf.toString("utf8"); } }));
   app.use("/api", rateLimit({ windowMs: 60000, limit: 180 }));
@@ -271,6 +276,7 @@ export function createApp(
   // Docs: the shared page /d/<id> and its editor (docs/). Access is per person, checked in docs/service.ts.
   configureDocRoutes(app, store, permit);
   configureCodeAppRoutes(app, store, permit);
+  configureOutreachRoutes(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(

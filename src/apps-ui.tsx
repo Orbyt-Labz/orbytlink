@@ -54,10 +54,13 @@ export function useApps(call: Call, workspace: string | undefined, key: unknown)
 }
 
 export function SidebarApps({ apps, current }: { apps: AppSummary[]; current: string }) {
-  if (!apps.length) return null;
   const shown = apps.slice(0, 8);
   return (
     <div className="sidebar-apps" aria-label="Apps">
+      <a href="/outreach" target="_blank" rel="noopener">
+        <span className="app-initial" aria-hidden="true">O</span>
+        <span>Outreach</span>
+      </a>
       {shown.map((a) => (
         <a key={a.id} href={`#app=${a.id}`} className={current === a.id ? "active" : ""} aria-current={current === a.id ? "page" : undefined}>
           <span className="app-initial" aria-hidden="true">{a.name.slice(0, 1).toUpperCase()}</span>
@@ -89,11 +92,22 @@ export function AppsPage({ apps, error, loaded, runner }: { apps: AppSummary[]; 
           <Empty icon={AppWindow} title="Apps aren't available">{error}</Empty>
         ) : !loaded ? (
           <div className="docs-loading"><LoaderCircle className="spin" size={18} /> Loading apps…</div>
-        ) : shown.length ? (
+        ) : (
           <div className="table-scroll">
             <table className="docs-table">
               <thead><tr><th>App</th><th>Who can open it</th><th>Made by</th><th>Updated</th></tr></thead>
               <tbody>
+                {(filter === "all" || filter === "platform") && "outreach email sequences campaigns".includes(q) && (
+                  <tr onClick={() => window.open("/outreach", "_blank", "noopener")}>
+                    <td>
+                      <a className="docs-title" href="/outreach" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>Outreach <ArrowUpRight size={14} /></a>
+                      <small className="docs-preview">Email sequences from your Gmail accounts: leads, campaigns, follow-ups, replies</small>
+                    </td>
+                    <td>Your workspace</td>
+                    <td>OrbytLink</td>
+                    <td>Built in</td>
+                  </tr>
+                )}
                 {shown.map((a) => (
                   <tr key={a.id} onClick={() => (location.hash = `app=${a.id}`)}>
                     <td>
@@ -107,15 +121,16 @@ export function AppsPage({ apps, error, loaded, runner }: { apps: AppSummary[]; 
                 ))}
               </tbody>
             </table>
+            {!shown.length && (
+              <p className="muted apps-hint">
+                {apps.length
+                  ? "No other apps match."
+                  : runner
+                    ? "Ask Claude to build more through OrbytLink: a tracker, a CRM, a dashboard over your connected apps, anything your team needs. It is hosted here, keeps its own data, runs jobs in the background and stays private until you share it."
+                    : "Apps Claude builds can't run on this server yet: the apps runner isn't set up."}
+              </p>
+            )}
           </div>
-        ) : apps.length ? (
-          <Empty icon={AppWindow} title="No apps match">Try another search or filter.</Empty>
-        ) : (
-          <Empty icon={AppWindow} title="No apps yet">
-            {runner
-              ? "Ask Claude to build one through OrbytLink: a tracker, a CRM, an email sequencer, a dashboard over your connected apps, anything your team needs. It is hosted here, keeps its own data, runs jobs in the background and stays private until you share it."
-              : "Apps can't run on this server yet: the apps runner isn't set up."}
-          </Empty>
         )}
       </section>
     </>
