@@ -32,6 +32,7 @@ import { ANALYTICS_TOOL, analyticsAccounts, analyticsTool, readUiResource, runAn
 import { callFunctionTool, functionTools } from "./functions.js";
 import { callDocTool, docTools } from "./docs/tools.js";
 import { callCodeAppTool, codeAppTools } from "./codeapps/tools.js";
+import { callOutreachTool, outreachTools } from "./outreach/tools.js";
 import { aiTool, callAiTool } from "./ai-media.js";
 import { hinted } from "./hints.js";
 
@@ -659,6 +660,7 @@ function ownTools(store: Store, w: string, identity: Identity) {
   tools.push(...functionTools(store, identity));
   tools.push(...docTools(identity));
   tools.push(...codeAppTools(identity));
+  tools.push(...outreachTools(identity));
   const apis = enabledApis(store, w);
   if (apis.length) {
     const list = apis.map(({ slug, api }) => `- ${slug}: ${api.name}${api.description ? ` (${api.description})` : ""}, ${api.access === "write" ? "read and write" : "read only"}`).join("\n");
@@ -899,7 +901,7 @@ function fallbackText(workflow: Row, outcome: RunOutcome) {
 async function callOwnTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   const w = identity.workspace;
   if (name === "orbytlink__find_skills") return findSkills(store, identity, args);
-  const appResult = (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args)) ?? (await callCodeAppTool(store, services, identity, name, args));
+  const appResult = (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args)) ?? (await callCodeAppTool(store, services, identity, name, args)) ?? (await callOutreachTool(store, identity, name, args));
   if (appResult) return appResult;
   if (name === ANALYTICS_TOOL) {
     const accounts = analyticsAccounts(enabledApis(store, w));

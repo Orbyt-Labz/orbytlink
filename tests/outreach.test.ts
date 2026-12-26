@@ -213,3 +213,54 @@ describe("outreach", () => {
     expect((await ann("/api/outreach/leads")).data.total).toBe(0);
   });
 });
+
+// ── The same, driven by an agent through the one MCP tool ──
+import { callOutreachTool, outreachTools } from "../server/outreach/tools";
+describe("outreach MCP tool", () => {
+  it("runs a campaign end to end through actions, with admin-only actions guarded", async () => {
+    const ann = await signUp("Ann", "ann@example.invalid");
+    const w = (await ann("/api/state")).data.identity.workspace;
+    store.put(w, "apis", { id: "gm1", name: "ann@gmail.example", channel: { provider: "gmail", account: "ann@gmail.example" } });
+    store.secret(w, "gm1", "token");
+    const agent = { user: "ann@example.invalid", email: "ann@example.invalid", workspace: w, permissions: ["call"], demo: false } as any;
+    expect(outreachTools(agent)).toHaveLength(1);
+    const call = async (args: Record<string, unknown>, who = agent) => {
+      const r: any = await callOutreachTool(store, who, "orbytlink__outreach", args);
+      return { error: !!r.isError, data: r.isError ? r.content[0].text : JSON.parse(r.content[0].text) };
+    };
+    expect(await callOutreachTool(store, agent, "orbytlink__doc_read", {})).toBeUndefined();
+    expect((await call({ action: "nope" })).error).toBe(true);
+
+    const imported = await call({ action: "import_leads", list: "Founders", rows: [{ email: "bo@acme.example", first_name: "Bo" }, { email: "bad" }] });
+    expect(imported.data).toMatchObject({ added: 1, skipped: 1 });
+    const created = await call({
+      action: "create_campaign",
+      name: "Agent run",
+      settings: { mailboxes: ["gm1"], review: true, window: { start: "00:00", end: "23:59", days: [0, 1, 2, 3, 4, 5, 6], tz: "Asia/Kolkata" } },
+      steps: [{ subject: "Hi {{first_name|there}}", body: "Hello {{first_name|there}}." }, { subject: "", body: "Following up.", delay_days: 2 }],
+    });
+    const id = created.data.id;
+    expect(created.data.link).toContain(`/outreach#campaign=${id}`);
+    expect(created.data.steps).toHaveLength(2);
+    expect((await call({ action: "add_leads", campaign: id, lists: [imported.data.listId] })).data).toMatchObject({ added: 1 });
+    expect((await call({ action: "start_campaign", campaign: id })).data.status).toBe("active");
+
+    await call({ action: "send_now" });
+    const drafts = (await call({ action: "list_emails", campaign: id, status: "draft" })).data.messages;
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0].subject).toBe("Hi Bo");
+    await call({ action: "edit_email", id: drafts[0].id, body: "Hello Bo, edited by the agent." });
+    expect((await call({ action: "review_emails", ids: [drafts[0].id], decision: "approve" })).data.changed).toBe(1);
+    await call({ action: "send_now" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].raw).toContain("edited by the agent");
+    expect((await call({ action: "overview" })).data).toMatchObject({ active: 1, sent7: 1 });
+
+    // Mailbox settings, un-suppressing and connecting are for admins only.
+    expect((await call({ action: "update_mailbox", mailbox: "gm1", dailyLimit: 5 })).error).toBe(true);
+    const owner = { ...agent, ownerCanConfigure: true };
+    expect((await call({ action: "update_mailbox", mailbox: "gm1", dailyLimit: 5 }, owner)).data.dailyLimit).toBe(5);
+    expect((await call({ action: "pause_campaign", campaign: id })).data.status).toBe("paused");
+    expect((await call({ action: "get_campaign", campaign: 999 })).error).toBe(true);
+  });
+});
