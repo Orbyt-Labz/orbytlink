@@ -82,7 +82,7 @@ export function OutreachPage({ call, workspaceName, notify }: { call: Call; work
   return (
     <div className="docpage outreach">
       <header className="docpage-bar">
-        <a className="icon-button" href="/#apps" title="Back to OrbytLink" aria-label="Back to OrbytLink">
+        <a className="icon-button" href="/" title="Back to OrbytLink" aria-label="Back to OrbytLink">
           <img src="/assets/logo.svg" alt="" width={20} height={20} />
         </a>
         <div className="docpage-title">

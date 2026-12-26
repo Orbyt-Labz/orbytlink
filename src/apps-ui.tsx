@@ -1,11 +1,10 @@
-// The console's Apps: the list of apps a person can open (published to everyone, shared with the
-// workspace, their own), each app's page with the app itself in a sandboxed frame, the app's
+// The console's Apps: each app's page with the app itself in a sandboxed frame, the app's
 // full-screen page at /apps/<id>, and the short list under Apps in the sidebar. Apps are built by
 // Claude through OrbytLink (server/codeapps/). Builders switch between the live app and the draft
 // (test data), deploy, and see versions; admins turn on background running and set secrets.
 import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, ArrowLeft, ArrowUpRight, ChevronDown, LoaderCircle, ScrollText, Bolt, Link2, Copy } from "./icons";
-import { Empty, Modal, Toolbar } from "./main";
+import { ArrowUpRight, ChevronDown, LoaderCircle, ScrollText, Bolt, Link2, Copy } from "./icons";
+import { Modal } from "./main";
 
 type Data = Record<string, any>;
 type Call = (path: string, body?: unknown, method?: string) => Promise<any>;
@@ -23,13 +22,6 @@ export type AppSummary = {
 };
 
 export const WHO: Record<AppSummary["visibility"], string> = { private: "Only you", workspace: "Your workspace", platform: "Everyone on OrbytLink" };
-const ago = (t: number) => {
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return "Just now";
-  if (m < 60) return `${m} min ago`;
-  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-};
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 export const appOfPage = (page: string) => (page.startsWith("app=") ? decodeURIComponent(page.slice(4)) : "");
 // /apps/<id>: the app on a page of its own, to bookmark.
@@ -54,86 +46,19 @@ export function useApps(call: Call, workspace: string | undefined, key: unknown)
 }
 
 export function SidebarApps({ apps, current }: { apps: AppSummary[]; current: string }) {
-  const shown = apps.slice(0, 8);
   return (
-    <div className="sidebar-apps" aria-label="Apps">
+    <div className="sidebar-apps" id="sidebar-apps" aria-label="Apps">
       <a href="/outreach" target="_blank" rel="noopener">
         <span className="app-initial" aria-hidden="true">O</span>
         <span>Outreach</span>
       </a>
-      {shown.map((a) => (
+      {apps.map((a) => (
         <a key={a.id} href={`#app=${a.id}`} className={current === a.id ? "active" : ""} aria-current={current === a.id ? "page" : undefined}>
           <span className="app-initial" aria-hidden="true">{a.name.slice(0, 1).toUpperCase()}</span>
           <span>{a.name}</span>
         </a>
       ))}
-      {apps.length > shown.length && <a href="#apps" className="more">{apps.length - shown.length} more</a>}
     </div>
-  );
-}
-
-export function AppsPage({ apps, error, loaded, runner }: { apps: AppSummary[]; error: string; loaded: boolean; runner: boolean }) {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | AppSummary["visibility"]>("all");
-  const q = search.trim().toLowerCase();
-  const shown = apps.filter((a) => (filter === "all" || a.visibility === filter) && `${a.name} ${a.description}`.toLowerCase().includes(q));
-  const filters = (
-    <div className="segmented" role="radiogroup" aria-label="Which apps">
-      {([["all", "All"], ["platform", "Published"], ["workspace", "Workspace"], ["private", "Yours"]] as const).map(([v, label]) => (
-        <button type="button" role="radio" aria-checked={filter === v} className={filter === v ? "active" : ""} key={v} onClick={() => setFilter(v)}>{label}</button>
-      ))}
-    </div>
-  );
-  return (
-    <>
-      <Toolbar search={search} setSearch={setSearch} placeholder="Search apps…" count={loaded ? `${apps.length} ${apps.length === 1 ? "app" : "apps"}` : ""} control={filters} />
-      <section className="panel">
-        {error ? (
-          <Empty icon={AppWindow} title="Apps aren't available">{error}</Empty>
-        ) : !loaded ? (
-          <div className="docs-loading"><LoaderCircle className="spin" size={18} /> Loading apps…</div>
-        ) : (
-          <div className="table-scroll">
-            <table className="docs-table">
-              <thead><tr><th>App</th><th>Who can open it</th><th>Made by</th><th>Updated</th></tr></thead>
-              <tbody>
-                {(filter === "all" || filter === "platform") && "outreach email sequences campaigns".includes(q) && (
-                  <tr onClick={() => window.open("/outreach", "_blank", "noopener")}>
-                    <td>
-                      <a className="docs-title" href="/outreach" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>Outreach <ArrowUpRight size={14} /></a>
-                      <small className="docs-preview">Email sequences from your Gmail accounts: leads, campaigns, follow-ups, replies</small>
-                    </td>
-                    <td>Your workspace</td>
-                    <td>OrbytLink</td>
-                    <td>Built in</td>
-                  </tr>
-                )}
-                {shown.map((a) => (
-                  <tr key={a.id} onClick={() => (location.hash = `app=${a.id}`)}>
-                    <td>
-                      <a className="docs-title" href={`#app=${a.id}`} onClick={(e) => e.stopPropagation()}>{a.name}</a>
-                      <small className="docs-preview">{a.description || "No description"}</small>
-                    </td>
-                    <td>{WHO[a.visibility]}</td>
-                    <td>{a.mine ? "You" : a.createdBy}</td>
-                    <td>{ago(a.updatedAt)}<small>{a.liveVersion == null ? "Not deployed yet" : a.canEdit && a.version !== a.liveVersion ? `Version ${a.liveVersion} · draft ${a.version}` : `Version ${a.liveVersion}`}</small></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!shown.length && (
-              <p className="muted apps-hint">
-                {apps.length
-                  ? "No other apps match."
-                  : runner
-                    ? "Ask Claude to build more through OrbytLink: a tracker, a CRM, a dashboard over your connected apps, anything your team needs. It is hosted here, keeps its own data, runs jobs in the background and stays private until you share it."
-                    : "Apps Claude builds can't run on this server yet: the apps runner isn't set up."}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
-    </>
   );
 }
 
@@ -405,7 +330,6 @@ export function AppView({ id, call, operator, onChanged }: { id: string; call: C
     <>
       <div className="page-heading">
         <div>
-          <a className="text-button back-link" href="#apps"><ArrowLeft size={16} /> Apps</a>
           <h1>{app?.name || (error ? "App" : "Loading…")}</h1>
           {app && <p>{mode === "draft" ? `Draft, version ${app.version}, on test data. People use ${app.liveVersion == null ? "nothing yet: deploy it first" : `version ${app.liveVersion}`}.` : app.description || WHO[app.visibility as AppSummary["visibility"]]}</p>}
         </div>
@@ -445,8 +369,8 @@ export function AppFullPage({ id, call }: { id: string; call: Call }) {
       </header>
       {error && (
         <div className="docpage-error">
-          <div className="error" role="alert">{error === "No such app, or you can't open it" ? "This app isn't in your current workspace, or you can't open it. Switch workspace in OrbytLink and open it from Apps." : error}</div>
-          <a className="secondary button-link" href="/#apps">Open Apps</a>
+          <div className="error" role="alert">{error === "No such app, or you can't open it" ? "This app isn't in your current workspace, or you can't open it. Switch workspace in OrbytLink and open it from Apps in the sidebar." : error}</div>
+          <a className="secondary button-link" href="/">Open OrbytLink</a>
         </div>
       )}
       {url && <main className={`apppage-frame${mode === "draft" ? " draft" : ""}`}>{frame(app?.name || "App", url)}</main>}

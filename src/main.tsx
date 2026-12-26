@@ -12,6 +12,7 @@ import {
   Activity,
   ArrowUpRight,
   ChevronDown,
+  ChevronRight,
   Check,
   CircleHelp,
   Code2,
@@ -58,7 +59,7 @@ import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
 import { DocsPage, openDoc } from "./docs-list";
-import { AppFullPage, AppsPage, AppView, SidebarApps, appFromPath, appOfPage, useApps } from "./apps-ui";
+import { AppFullPage, AppView, SidebarApps, appFromPath, appOfPage, useApps } from "./apps-ui";
 import { OutreachPage, isOutreachPath } from "./outreach-page";
 import { SkillEditor } from "./skill-editor";
 import { googleSignInUrl, signupSource } from "./signup-source";
@@ -68,7 +69,8 @@ import "./styles.css";
 const AdminApp = lazy(() => import("./admin-ui").then((m) => ({ default: m.AdminApp })));
 type Data = Record<string, any>;
 // #credit (linked from agents' "not enough credit" messages) is the AI credit tab of Settings.
-const pageOfHash = () => (location.hash === "#credit" ? "settings" : location.hash.slice(1) || "connections");
+// Apps has no page of its own (it is a group in the sidebar), so old #apps links land on Connections.
+const pageOfHash = () => (location.hash === "#credit" ? "settings" : location.hash === "#apps" ? "connections" : location.hash.slice(1) || "connections");
 const nav = [
   ["Connections", Link2],
   ["Catalog", LayoutGrid],
@@ -282,6 +284,14 @@ export function App() {
     [expanded, setExpanded] = useState(() => {
       try {
         return localStorage.getItem("orbytlink:sidebar") !== "collapsed";
+      } catch {
+        return true;
+      }
+    }),
+    // Whether the Apps group in the sidebar shows its apps; remembered between visits.
+    [appsOpen, setAppsOpen] = useState(() => {
+      try {
+        return localStorage.getItem("orbytlink:sidebar-apps") !== "closed";
       } catch {
         return true;
       }
@@ -643,6 +653,16 @@ export function App() {
       // Storage can be unavailable; the choice then lasts for this visit.
     }
   };
+  // With the sidebar collapsed, Apps opens the sidebar too, so its list can show.
+  const toggleApps = (value: boolean) => {
+    if (!open) toggleExpanded(true);
+    setAppsOpen(value);
+    try {
+      localStorage.setItem("orbytlink:sidebar-apps", value ? "open" : "closed");
+    } catch {
+      // Storage can be unavailable; the choice then lasts for this visit.
+    }
+  };
   const initial = (s.identity.displayName || s.identity.user).slice(0, 1).toUpperCase();
   return (
     <div className={`app-shell ${open ? "" : "sidebar-collapsed"}`}>
@@ -659,15 +679,24 @@ export function App() {
           )}
         </div>
         <nav aria-label="Gateway navigation">
-          {nav.map(([name, Icon]) => (
-            <Fragment key={name}>
-              <a href={`#${slug(name)}`} className={title === name && !(name === "Apps" && appOfPage(page)) ? "active" : ""} aria-current={title === name ? "page" : undefined} title={open ? undefined : name} aria-label={open ? undefined : name}>
+          {nav.map(([name, Icon]) =>
+            name === "Apps" ? (
+              // Apps is a group, not a page: it opens and closes the list of apps under it.
+              <Fragment key={name}>
+                <button type="button" className="nav-group" aria-expanded={open && appsOpen} aria-controls="sidebar-apps" title={open ? undefined : name} aria-label={open ? undefined : name} onClick={() => toggleApps(open ? !appsOpen : true)}>
+                  <Icon size={16} />
+                  {open && <span>{name}</span>}
+                  {open && (appsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
+                </button>
+                {open && appsOpen && <SidebarApps apps={apps.apps || []} current={appOfPage(page)} />}
+              </Fragment>
+            ) : (
+              <a key={name} href={`#${slug(name)}`} className={title === name ? "active" : ""} aria-current={title === name ? "page" : undefined} title={open ? undefined : name} aria-label={open ? undefined : name}>
                 <Icon size={16} />
                 {open && <span>{name}</span>}
               </a>
-              {name === "Apps" && open && <SidebarApps apps={apps.apps || []} current={appOfPage(page)} />}
-            </Fragment>
-          ))}
+            ),
+          )}
         </nav>
         {open && (
           <div className="gateway-summary">
@@ -699,7 +728,6 @@ export function App() {
                   Skills: "Instructions your agents follow for specific tasks.",
                   Workflows: "Multi-step tasks across your apps, run in one go.",
                   Docs: "Docs you and your agents write. Private until you share them.",
-                  Apps: "Apps built with Claude and hosted by OrbytLink, with their own data.",
                   "Connect agents": "Connect Claude, Codex, Cursor and any other MCP client to every app in this gateway.",
                   Team: s.org ? `Members of ${s.org.name}.` : "Share your apps with teammates.",
                   Activity: "Tool calls and changes.",
@@ -829,12 +857,7 @@ export function App() {
             />
           )}
           {title === "Docs" && <DocsPage state={s} call={api} />}
-          {title === "Apps" &&
-            (appOfPage(page) ? (
-              <AppView key={appOfPage(page)} id={appOfPage(page)} call={api} operator={!!apps.operator} onChanged={() => setAppsChanged((n) => n + 1)} />
-            ) : (
-              <AppsPage apps={apps.apps || []} error={apps.error} loaded={apps.loaded} runner={!!apps.runner} />
-            ))}
+          {appOfPage(page) && <AppView key={appOfPage(page)} id={appOfPage(page)} call={api} operator={!!apps.operator} onChanged={() => setAppsChanged((n) => n + 1)} />}
           {title === "Team" && (
             <TeamPage state={s} busy={busy} isAdmin={isAdmin} onDialog={setDialog} onRole={(m: Data, role: string) => act(() => api(`/org/members/${m.id}`, { role }, "PUT"), "Role updated", false)} onRevokeInvite={(i: Data) => act(() => api(`/org/invites/${i.id}`, {}, "DELETE"), "Invite revoked", false)} onResendInvite={(i: Data) => act(async () => { const invite = await api(`/org/invites/${i.id}/resend`, {}); if (!invite.emailed) setDialog({ type: "invite-link", data: invite }); return { toast: invite.emailed ? `Invite resent to ${invite.email}` : "Invite link renewed" }; }, "Invite resent", false)} />
           )}
