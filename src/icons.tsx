@@ -407,3 +407,99 @@ export function MapPin(p: IconProps) {
     </Glyph>
   );
 }
+// Doc editor and sharing (lucide shapes).
+export function Bold(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" />
+    </Glyph>
+  );
+}
+export function Italic(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M19 4h-9M14 20H5M15 4 9 20" />
+    </Glyph>
+  );
+}
+export function Heading(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M6 12h12M6 20V4M18 20V4" />
+    </Glyph>
+  );
+}
+export function List(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13" />
+    </Glyph>
+  );
+}
+export function ListOrdered(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
+    </Glyph>
+  );
+}
+export function ListChecks(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" />
+    </Glyph>
+  );
+}
+export function Table(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M12 3v18M3 9h18M3 15h18" />
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+    </Glyph>
+  );
+}
+export function Quote(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />
+    </Glyph>
+  );
+}
+export function Highlighter(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+    </Glyph>
+  );
+}
+export function Globe(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" />
+    </Glyph>
+  );
+}
+export function Printer(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+      <rect x="6" y="14" width="12" height="8" rx="1" />
+    </Glyph>
+  );
+}
+export function RotateCcw(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+    </Glyph>
+  );
+}
+export function Minus(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M5 12h14" />
+    </Glyph>
+  );
+}

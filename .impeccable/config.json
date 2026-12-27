@@ -17,6 +17,12 @@
         "value": "inter",
         "createdAt": "2026-11-18T12:54:43.595Z",
         "reason": "Project design system: CLAUDE.md and docs/DESIGN.md mandate Inter (\"12/14/16/30px type with the Inter weight mapping\"); the invite email matches the console"
+      },
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-27T17:34:44.654Z",
+        "reason": "project design system: docs/DESIGN.md line 40 specifies Roboto Mono as the mono face"
       }
     ]
   }

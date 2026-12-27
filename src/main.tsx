@@ -58,7 +58,7 @@ import { argSource, describeSchedule, ResultView, RunFields, StepOptions, stepCh
 import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
-import { DocsPage, openDoc } from "./docs-list";
+import { DocsPage, NewDocForm, openDoc } from "./docs-list";
 import { AppFullPage, AppView, SidebarApps, appFromPath, appOfPage, useApps } from "./apps-ui";
 import { OutreachPage, isOutreachPath } from "./outreach-page";
 import { SeoPage, isSeoPath } from "./seo-page";
@@ -306,6 +306,8 @@ export function App() {
     [authorizeInfo, setAuthorizeInfo] = useState<Data | null>(null),
     // A doc opened by its link (/d/<id>), kept across sign-in.
     [docId] = useState<string | null>(docFromPath),
+    // A doc open to anyone with its link is shown before sign-in; this is set once they ask to sign in.
+    [docSignIn, setDocSignIn] = useState(false),
     // An app opened full screen by its link (/apps/<id>).
     [fullApp] = useState<string | null>(appFromPath),
     // Outreach, on its own page (/outreach).
@@ -550,6 +552,19 @@ export function App() {
     );
   const copy = (text: string, label: string) =>
     void navigator.clipboard.writeText(text).then(() => setToast(`${label} copied`));
+  if (auth && docId && !docSignIn)
+    return (
+      <>
+        <DocPage id={docId} state={null} call={api} Modal={Modal} notify={setToast} onSignOut={() => undefined} onSignIn={() => setDocSignIn(true)} />
+        {toast && (
+          <div className="toast" role="status">
+            <Check size={17} />
+            {toast}
+            <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast("")}><X size={14} /></button>
+          </div>
+        )}
+      </>
+    );
   if (auth)
     return (
       <EmailLogin
@@ -605,7 +620,7 @@ export function App() {
   if (docId)
     return (
       <>
-        <DocPage id={docId} state={state} call={api} Modal={Modal} notify={setToast} onSignOut={() => act(() => api("/session/logout", {}), "Signed out")} />
+        <DocPage id={docId} state={state} call={api} Modal={Modal} notify={setToast} onSignOut={() => act(() => api("/session/logout", {}), "Signed out")} onSignIn={() => undefined} />
         {toast && (
           <div className="toast" role="status">
             <Check size={17} />
@@ -742,7 +757,7 @@ export function App() {
               {title === "Connections" && canConfigure && <button className="primary" onClick={() => setDialog({ type: "add-choice" })}><Plus size={16} /> Add connection</button>}
               {title === "Skills" && s.identity.permissions.includes("call") && <button className="primary" onClick={() => setDialog({ type: "skill-editor", data: {} })}><Plus size={16} /> New skill</button>}
               {title === "Workflows" && s.identity.permissions.includes("call") && <button className="primary" onClick={() => setDialog({ type: "workflow", data: { draft: blankWorkflow(canConfigure) } })}><Plus size={16} /> New workflow</button>}
-              {title === "Docs" && s.identity.email && <button className="primary" disabled={busy} onClick={() => act(async () => { const d = await api("/docs", { title: "Untitled", content: "" }); openDoc(d.id, true); }, "", false)}><Plus size={16} /> New doc</button>}
+              {title === "Docs" && s.identity.email && <button className="primary" disabled={busy} onClick={() => setDialog({ type: "new-doc" })}><Plus size={16} /> New doc</button>}
               {title === "Team" && s.org && isAdmin && <button className="primary" onClick={() => setDialog({ type: "invite" })}><Plus size={16} /> Invite member</button>}
               
             </div>
@@ -972,12 +987,14 @@ export function App() {
             run: `Run · ${dialog.data?.name}`,
             "run-detail": `Run · ${dialog.data?.workflow}`,
             "delete-workflow": "Delete workflow",
+            "new-doc": "New doc",
           } as Data)[dialog.type]}
-          subtitle={dialog.type === "tools" ? "Choose which tools Claude can see and call." : dialog.type === "skill" ? dialog.data?.description : undefined}
+          subtitle={dialog.type === "tools" ? "Choose which tools Claude can see and call." : dialog.type === "skill" ? dialog.data?.description : dialog.type === "new-doc" ? "Start blank or from a template. Each template puts the bottom line first and leaves room for owners and dates." : undefined}
           onClose={close}
-          wide={["tools", "skill", "workflow", "run", "run-detail", "api-detail", "model", "skill-editor"].includes(dialog.type)}
+          wide={["tools", "skill", "workflow", "run", "run-detail", "api-detail", "model", "skill-editor", "new-doc"].includes(dialog.type)}
         >
           {error && <div className="error modal-error" role="alert">{error}</div>}
+          {dialog.type === "new-doc" && <NewDocForm call={api} onCreated={(d) => openDoc(d.id, true)} />}
           {dialog.type === "skill-editor" && (
             <SkillEditor
               id={dialog.data?.id}

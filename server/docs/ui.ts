@@ -119,6 +119,21 @@ body.full .outline { display: block; position: sticky; top: 72px; align-self: st
 .doc .callout-warning .callout-title { color: #b45309; }
 .doc .callout-caution .callout-title { color: #c41e24; }
 .doc .callout-tip .callout-title { color: #047857; }
+.doc mark { background: rgba(250, 204, 21, .35); color: inherit; border-radius: 3px; padding: 0 2px; }
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin: 0 2px; border-radius: 10px; font-size: 12px; font-weight: 500; vertical-align: 2px; white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
+.badge-green { background: rgba(16, 185, 129, .16); color: #047857; } .badge-amber { background: rgba(245, 158, 11, .2); color: #92400e; }
+.badge-red { background: rgba(239, 68, 68, .15); color: #b91c1c; } .badge-blue { background: rgba(37, 125, 224, .15); color: #1d4ed8; }
+:root[data-theme="dark"] .badge-green { color: #6ee7b7; } :root[data-theme="dark"] .badge-amber { color: #fcd34d; } :root[data-theme="dark"] .badge-red { color: #fca5a5; } :root[data-theme="dark"] .badge-blue { color: #93c5fd; }
+.doc .doc-props { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 20px; margin: 0 0 20px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.doc .doc-props dt { font-size: 12px; color: var(--text-2); } .doc .doc-props dd { margin: 0; font-size: 14px; font-weight: 500; }
+.doc .toc { display: flex; flex-direction: column; gap: 2px; margin: 0 0 18px; padding: 8px 14px; border-left: 2px solid var(--border); font-size: 14px; }
+.doc .toc p { margin: 0 0 4px; font-weight: 600; } .doc .toc a { text-decoration: none; color: var(--text-2); } .doc .toc a.l3 { padding-left: 14px; } .doc .toc a.l4 { padding-left: 28px; }
+.doc .details { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 8px; padding: 0 14px; }
+.doc .details > summary { cursor: pointer; padding: 8px 0; font-weight: 500; font-size: 14px; }
+.doc .columns { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 20px; margin: 0 0 14px; }
+.doc .pagebreak { border-top: 1px dashed var(--border); margin: 24px 0; }
+.doc .callout-summary { background: var(--surface); border-color: var(--text); } .doc .callout-decision .callout-title { color: #047857; }
+.doc li.task.done { color: var(--text-2); }
 .editor { display: grid; gap: 8px; }
 textarea { width: 100%; min-height: 360px; resize: vertical; font: 14px/1.6 var(--mono); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
 body.full textarea { min-height: 70vh; }

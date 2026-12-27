@@ -4,6 +4,7 @@ import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
 import { fetchSkill, frontMatter, MIN_INSTALLS, parseSkillRef, registryEntry, type FetchedSkill } from "./skill-registry.js";
 import { vendoredSkills } from "./skills-data.js";
+import { crispDocsSkill } from "./docs/skill.js";
 
 // The skill library: one store for every skill on this server, built to stay fast at tens of
 // thousands of skills:
@@ -147,7 +148,7 @@ function findBySource(store: Store, repo: string, skill: string) {
   const r = store.db.prepare(`SELECT ${COLUMNS} FROM library_skills WHERE origin='skills.sh' AND lower(repo)=lower(?) AND lower(skill)=lower(?)`).get(repo, skill);
   return r ? toSkill(r) : undefined;
 }
-const taken = (store: Store, id: string) => vendoredSkills.some((v) => v.id === id) || !!store.db.prepare("SELECT 1 FROM library_skills WHERE id=?").get(id);
+const taken = (store: Store, id: string) => [...vendoredSkills, crispDocsSkill].some((v) => v.id === id) || !!store.db.prepare("SELECT 1 FROM library_skills WHERE id=?").get(id);
 const sizeOf = (body: string, files: { content: string }[]) => Buffer.byteLength(body) + files.reduce((n, x) => n + Buffer.byteLength(x.content), 0);
 function insertFetched(store: Store, f: FetchedSkill, skill: string, installs: number | null, by: string, at = Date.now(), wantedId?: string) {
   const base = (wantedId && !taken(store, wantedId) && wantedId) || slug(f.name) || slug(skill) || "skill";

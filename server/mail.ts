@@ -48,8 +48,8 @@ The link works once and expires in ${days} days. If you weren't expecting this, 
 </td></tr></table></body></html>`;
   return { to, subject, text, html };
 }
-export function docShareMail({ to, sharer, title, role, link }: { to: string; sharer: string; title: string; role: "view" | "edit"; link: string }): Mail {
-  const can = role === "edit" ? "view and edit" : "view";
+export function docShareMail({ to, sharer, title, role, link }: { to: string; sharer: string; title: string; role: "view" | "comment" | "edit"; link: string }): Mail {
+  const can = role === "edit" ? "view and edit" : role === "comment" ? "view and comment on" : "view";
   const subject = `${sharer} shared “${title}” with you`;
   const text = `${sharer} shared the doc “${title}” with you on OrbytLink. You can ${can} it.
 
@@ -64,6 +64,30 @@ Sign in to OrbytLink with this email address (${to}) to open it, or create a fre
 <p style="margin:0 0 12px;font-size:16px;line-height:24px"><strong>${escape(sharer)}</strong> shared <strong>${escape(title)}</strong> with you. You can ${can} it.</p>
 <p style="margin:0 0 24px;font-size:14px;line-height:20px;color:#737373">Sign in to OrbytLink with this email address to open it, or create a free account with it.</p>
 <a href="${escape(link)}" style="display:inline-block;padding:10px 16px;background:#0a0a0a;color:#ffffff;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none">Open doc</a>
+</td></tr></table>
+<p style="margin:16px 0 0;font-size:12px;color:#a3a3a3">${escape(to)}</p>
+</td></tr></table></body></html>`;
+  return { to, subject, text, html };
+}
+
+// A new comment, reply or mention on a doc the person follows.
+export function docCommentMail({ to, author, title, body, quote, link, mentioned }: { to: string; author: string; title: string; body: string; quote?: string; link: string; mentioned: boolean }): Mail {
+  const subject = mentioned ? `${author} mentioned you in “${title}”` : `${author} commented on “${title}”`;
+  const short = body.length > 600 ? `${body.slice(0, 600)}…` : body;
+  const text = `${author} ${mentioned ? "mentioned you in a comment on" : "commented on"} “${title}”.
+${quote ? `\n> ${quote}\n` : ""}
+${short}
+
+Reply: ${link}`;
+  const html = `<!doctype html><html><body style="margin:0;padding:32px 16px;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0a0a0a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e5e5e5;border-radius:8px">
+<tr><td style="padding:32px">
+<p style="margin:0 0 16px;font-size:14px;font-weight:600">OrbytLink</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:24px"><strong>${escape(author)}</strong> ${mentioned ? "mentioned you in a comment on" : "commented on"} <strong>${escape(title)}</strong>.</p>
+${quote ? `<p style="margin:0 0 12px;padding-left:12px;border-left:2px solid #e5e5e5;font-size:14px;line-height:20px;color:#737373">${escape(quote)}</p>` : ""}
+<p style="margin:0 0 24px;font-size:14px;line-height:20px;white-space:pre-wrap">${escape(short)}</p>
+<a href="${escape(link)}" style="display:inline-block;padding:10px 16px;background:#0a0a0a;color:#ffffff;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none">Reply</a>
 </td></tr></table>
 <p style="margin:16px 0 0;font-size:12px;color:#a3a3a3">${escape(to)}</p>
 </td></tr></table></body></html>`;

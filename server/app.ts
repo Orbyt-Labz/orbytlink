@@ -37,7 +37,7 @@ import { apiCall, apiSchema, fetchDocs, fetchLogo, ingestDocs, publicApi } from 
 import { channelSummary } from "./social.js";
 import { configureFunctionRoutes } from "./functions.js";
 import { initDocTables } from "./docs/service.js";
-import { configureDocRoutes } from "./docs/tools.js";
+import { configureDocRoutes, configurePublicDocRoutes } from "./docs/tools.js";
 import { configureCodeAppRoutes, configurePublicCodeAppRoutes } from "./codeapps/http.js";
 import { initCodeAppTables } from "./codeapps/service.js";
 import { initOutreachTables } from "./outreach/service.js";
@@ -239,6 +239,13 @@ export function createApp(
       });
     }
   }
+  // Docs open to anyone with the link: readable without signing in (docs/tools.ts).
+  configurePublicDocRoutes(app, store);
+  // A doc's page is never indexed by search engines, public or not.
+  app.use("/d/", (_req, res, next) => {
+    res.setHeader("X-Robots-Tag", "noindex");
+    next();
+  });
   app.use(["/api", "/mcp"], async (req, res, next) => {
     try {
       const authorization = req.headers.authorization;
