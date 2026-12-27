@@ -52,6 +52,10 @@ export function SidebarApps({ apps, current }: { apps: AppSummary[]; current: st
         <span className="app-initial" aria-hidden="true">O</span>
         <span>Outreach</span>
       </a>
+      <a href="/seo" target="_blank" rel="noopener">
+        <span className="app-initial" aria-hidden="true">S</span>
+        <span>SEO</span>
+      </a>
       {apps.map((a) => (
         <a key={a.id} href={`#app=${a.id}`} className={current === a.id ? "active" : ""} aria-current={current === a.id ? "page" : undefined}>
           <span className="app-initial" aria-hidden="true">{a.name.slice(0, 1).toUpperCase()}</span>

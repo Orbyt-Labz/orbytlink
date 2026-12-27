@@ -20,7 +20,7 @@ const MAX_URLS = 25,
   BUDGET = 100_000,
   PARALLEL = 5,
   REDIRECTS = 5;
-const UA = "Mozilla/5.0 (compatible; OrbytLink/1.0; +https://orbytlink.com)";
+export const UA = "Mozilla/5.0 (compatible; OrbytLink/1.0; +https://orbytlink.com)";
 const limits = () => ({
   pages: Number(process.env.SCRAPER_DAILY_PAGES) || 3000,
   stealth: Number(process.env.SCRAPER_DAILY_STEALTH) || 300,
@@ -92,7 +92,7 @@ function spend(store: Store, w: string, kind: "pages" | "stealth" | "maps") {
 }
 
 // ── Public addresses only ────────────────────────────────────────────────────
-async function publicUrl(value: string) {
+export async function publicUrl(value: string) {
   let u: URL;
   try {
     u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value.trim()) ? value.trim() : `https://${value.trim()}`);
@@ -191,7 +191,7 @@ function noteBlock(u: URL) {
 const noteOk = (u: URL) => backoff.delete(siteOf(u));
 
 // ── Reading ──────────────────────────────────────────────────────────────────
-async function readCapped(r: Response, limit = MAX_BYTES) {
+export async function readCapped(r: Response, limit = MAX_BYTES) {
   const reader = r.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];

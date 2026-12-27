@@ -283,11 +283,12 @@ export const catalog: Preset[] = [
     name: "DataForSEO",
     segment: "Search & Data",
     description: "SERP, keyword and backlink data.",
-    endpoint: "https://mcp.dataforseo.com/mcp",
+    endpoint: "https://mcp.dataforseo.com/v3/mcp",
     auth: "oauth",
-    oauth: { mode: "discover" },
+    // DataForSEO's v3 server asks for the "api" scope (its 401 says so).
+    oauth: { mode: "discover", scopes: ["api"] },
     notes: [
-      "Sign in with DataForSEO and click Approve. Data calls are billed to your DataForSEO account.",
+      "Sign in with DataForSEO and click Approve. Data calls are billed to your DataForSEO account. OrbytLink SEO uses this connection.",
     ],
     docs: "https://dataforseo.com/help-center/connecting-the-remote-dataforseo-mcp-server-using-oauth",
   },

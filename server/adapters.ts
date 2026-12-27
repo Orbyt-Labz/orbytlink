@@ -108,6 +108,8 @@ export interface ServiceAdapters {
     tool: string,
     args: Record<string, unknown>,
     secret?: string,
+    // OrbytLink's own server code (SEO) reads whole results; agents get them cut to RESULT_LIMIT.
+    opts?: { resultLimit?: number },
   ): Promise<unknown>;
 }
 // Connecting and discovery are quick; a tool call may legitimately run much longer.
@@ -411,7 +413,7 @@ export const adapters: ServiceAdapters = {
       return { protocol: "api", tools: await apiProbe(c, secret) };
     }
   },
-  async call(c, tool, args, secret) {
+  async call(c, tool, args, secret, opts) {
     if ((c.protocol || c.kind) === "api") {
       const operation = apiOperations(c).find((o) => o.name === tool);
       if (!operation) throw new Error("Operation is not declared");
@@ -430,19 +432,19 @@ export const adapters: ServiceAdapters = {
         { timeout: CALL_TIMEOUT },
       );
       // A tool-level error is a normal result; the client decides what to do with it.
-      return truncateResult(result);
+      return truncateResult(result, opts?.resultLimit);
     });
   },
 };
 // An oversized result keeps its text, cut to the limit with a note, so the agent can narrow its query.
-export function truncateResult(result: any) {
+export function truncateResult(result: any, limit = RESULT_LIMIT) {
   const size = JSON.stringify(result).length;
-  if (size <= RESULT_LIMIT) return result;
+  if (size <= limit) return result;
   const text = (Array.isArray(result?.content) ? result.content : [])
     .filter((c: any) => c?.type === "text")
     .map((c: any) => c.text)
     .join("\n");
-  const body = (text || JSON.stringify(result.structuredContent ?? result)).slice(0, RESULT_LIMIT - 300);
+  const body = (text || JSON.stringify(result.structuredContent ?? result)).slice(0, limit - 300);
   return {
     content: [
       {

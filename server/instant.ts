@@ -357,6 +357,17 @@ export function instantTool(store: Store, id: string) {
   return { ...publicTool(t, q.get(t.id)), alternatives: others };
 }
 
+// One provider's endpoint, for built-in apps that call a known API (SEO calls DataForSEO this way):
+// the tool serving it and its price to the workspace, in micro-dollars.
+let byKeyMemo: { at: number; map: Map<string, InstantTool> } | undefined;
+export function instantEndpoint(store: Store, provider: string, method: string, path: string): { id: string; micro: number } | undefined {
+  const c = loadCatalog(store);
+  if (!byKeyMemo || byKeyMemo.at !== c.at) byKeyMemo = { at: c.at, map: new Map(c.tools.map((t) => [t.key, t])) };
+  const t = byKeyMemo.map.get(`${provider.toLowerCase().replace(/[^a-z0-9]/g, "")}:${method.toUpperCase()} ${path.replace(/\/+$/, "") || "/"}`);
+  const micro = t ? quoteOf(store, t.id) : undefined;
+  return t && micro !== undefined ? { id: t.id, micro } : undefined;
+}
+
 // ── Calling ──────────────────────────────────────────────────────────────────
 export const instantSearchSchema = {
   type: "object",

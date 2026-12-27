@@ -399,3 +399,11 @@ export function AppWindow(p: IconProps) {
 export function Mail(p: IconProps) {
   return <Glyph {...p}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></Glyph>;
 }
+export function MapPin(p: IconProps) {
+  return (
+    <Glyph {...p}>
+      <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </Glyph>
+  );
+}

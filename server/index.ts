@@ -4,6 +4,7 @@ import { startScheduler } from "./workflows.js";
 import { startInstantSync } from "./instant.js";
 import { startCodeAppScheduler } from "./codeapps/jobs.js";
 import { startOutreachEngine } from "./outreach/engine.js";
+import { startSeoEngine } from "./seo/engine.js";
 import { createServer as createHttpServer } from "node:http";
 const { app, store } = createApp();
 // Scheduled workflows: checked every 20 seconds, each due minute runs once.
@@ -14,6 +15,8 @@ startInstantSync(store);
 startCodeAppScheduler(store, adapters);
 // Outreach: prepares, sends and watches for replies every 30 seconds (outreach/engine.ts).
 startOutreachEngine(store);
+// SEO: scheduled rank checks and AI runs, collecting queued checks, every minute (seo/engine.ts).
+startSeoEngine(store, adapters);
 const http = createHttpServer(app);
 const serveFrontend = process.env.WORKSTATION_API_ONLY !== "true";
 if (serveFrontend && process.env.NODE_ENV !== "production") {

@@ -33,6 +33,7 @@ import { callFunctionTool, functionTools } from "./functions.js";
 import { callDocTool, docTools } from "./docs/tools.js";
 import { callCodeAppTool, codeAppTools } from "./codeapps/tools.js";
 import { callOutreachTool, outreachTools } from "./outreach/tools.js";
+import { callSeoTool, seoTools } from "./seo/tools.js";
 import { aiTool, callAiTool } from "./ai-media.js";
 import { hinted } from "./hints.js";
 
@@ -306,8 +307,9 @@ async function callTool(store: Store, services: ServiceAdapters, identity: Ident
   };
 }
 // Apps call gateway tools as the person using them (codeapps/): the same path as an agent's call.
-export const callGatewayTool = (store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) => runTool(store, services, identity, name, args);
-async function runTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
+// SEO (seo/) calls the workspace's DataForSEO connection the same way, with room for whole results.
+export const callGatewayTool = (store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>, opts?: { resultLimit?: number }) => runTool(store, services, identity, name, args, opts);
+async function runTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>, opts?: { resultLimit?: number }) {
   const w = identity.workspace;
   const own = await callOwnTool(store, services, identity, name, args);
   if (own) return own;
@@ -325,7 +327,8 @@ async function runTool(store: Store, services: ServiceAdapters, identity: Identi
   }
   const started = Date.now();
   try {
-    const result = await services.call(connection, tool.name, args, await credentialFor(store, w, connection));
+    const secret = await credentialFor(store, w, connection);
+    const result = await (opts ? services.call(connection, tool.name, args, secret, opts) : services.call(connection, tool.name, args, secret));
     chargeService(store, identity, MCP_CALL, price, "agent", target);
     store.audit(w, identity.user, "tool.called", target);
     log(store, w, identity, connection, tool.name, "ok", Date.now() - started);
@@ -661,6 +664,7 @@ function ownTools(store: Store, w: string, identity: Identity) {
   tools.push(...docTools(identity));
   tools.push(...codeAppTools(identity));
   tools.push(...outreachTools(identity));
+  tools.push(...seoTools(identity));
   const apis = enabledApis(store, w);
   if (apis.length) {
     const list = apis.map(({ slug, api }) => `- ${slug}: ${api.name}${api.description ? ` (${api.description})` : ""}, ${api.access === "write" ? "read and write" : "read only"}`).join("\n");
@@ -901,7 +905,7 @@ function fallbackText(workflow: Row, outcome: RunOutcome) {
 async function callOwnTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   const w = identity.workspace;
   if (name === "orbytlink__find_skills") return findSkills(store, identity, args);
-  const appResult = (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args)) ?? (await callCodeAppTool(store, services, identity, name, args)) ?? (await callOutreachTool(store, identity, name, args));
+  const appResult = (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args)) ?? (await callCodeAppTool(store, services, identity, name, args)) ?? (await callOutreachTool(store, identity, name, args)) ?? (await callSeoTool(store, services, identity, name, args));
   if (appResult) return appResult;
   if (name === ANALYTICS_TOOL) {
     const accounts = analyticsAccounts(enabledApis(store, w));
