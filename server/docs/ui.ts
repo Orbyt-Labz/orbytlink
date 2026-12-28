@@ -109,7 +109,8 @@ body.full .outline { display: block; position: sticky; top: 72px; align-self: st
 .doc hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
 .doc .table { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
-.doc th, .doc td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.doc th, .doc td { text-align: left; padding: 10px 14px; vertical-align: top; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+.doc th:last-child, .doc td:last-child { border-right: 0; }
 .doc th { font-weight: 600; background: var(--surface-2); }
 .doc tr:last-child td { border-bottom: 0; }
 .doc .callout { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; background: var(--surface-2); }
