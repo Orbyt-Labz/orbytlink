@@ -11,6 +11,7 @@ import { callGatewayTool, callStoredApi, gatewayTools, visibleWorkflowTools, API
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import { durableReady, durableStopping, holdIfStopping, onDurableStop, trackRun, WORKFLOW_QUEUE } from "./durable.js";
 import { credentialFor } from "./oauth.js";
+import { scheduleFailed } from "./workflow-alerts.js";
 import { identityFor } from "./orgs.js";
 import { AI_TOOL, aiInputSchema, generate } from "./ai.js";
 import { BROWSER_TOOL, browse, browseText, browserInputSchema } from "./browser.js";
@@ -706,7 +707,9 @@ async function execute(
   const stats = top
     ? { ...was, runs: was.runs + 1, succeeded: was.succeeded + (ok ? 1 : 0), failed: was.failed + (ok ? 0 : 1), calls: was.calls + (outcome.saved?.calls || 0), tokens: was.tokens + (outcome.saved?.tokens || 0), failStreak: ok ? 0 : was.failStreak + 1, ...(ok ? {} : { lastError: outcome.error?.slice(0, 300) }) }
     : current?.stats;
-  if (current) store.put(w, install ? "workflow_installs" : "workflows", { ...current, lastRunAt: new Date().toISOString(), lastStatus: outcome.status, ...(stats ? { stats } : {}) });
+  if (current) store.put(w, install ? "workflow_installs" : "workflows", { ...current, lastRunAt: new Date().toISOString(), lastStatus: outcome.status, ...(stats ? { stats } : {}), ...(ok && trigger === "schedule" ? { scheduleAlertedAt: undefined } : {}) });
+  // A run someone stopped is not a failure to report.
+  if (!ok && trigger === "schedule" && recordOf(store, w, runId)?.status !== "cancelled") void scheduleFailed(store, w, recordId, outcome.error || "The run failed.");
   store.audit(w, identity.user, outcome.status === "succeeded" ? "workflow.ran" : "workflow.failed", workflow.name);
   return outcome;
 }
@@ -795,6 +798,7 @@ async function durableBody(p: DurablePayload): Promise<RunOutcome> {
   if (!base) {
     const outcome: RunOutcome = { status: "failed", runId: p.runId, workflowId, steps: [], output: "", error: "The person who started this run no longer has access to the workspace." };
     store.put(p.workspace, "workflow_runs", { id: p.runId, workflowId, workflow: p.workflow.name, status: "failed", steps: p.resume?.steps ?? [], trigger: p.trigger, user: p.user, createdAt: recordOf(store, p.workspace, p.runId)?.createdAt ?? new Date().toISOString(), durable: true, job });
+    if (p.trigger === "schedule") void scheduleFailed(store, p.workspace, workflowId, outcome.error!);
     return outcome;
   }
   const identity: Identity = { ...base, permissions: base.permissions.filter((x: string) => p.permissions.includes(x)), ...(p.authMethod ? { authMethod: p.authMethod as Identity["authMethod"] } : {}) };
@@ -958,6 +962,7 @@ export async function reconcileRuns(store: Store, olderThanMs = 120_000) {
     // An answer that never reached the queue: ask again.
     const asked = !st && store.list(r.workspace, "workflow_waits").some((x) => x.id === run.id);
     store.put(r.workspace, "workflow_runs", asked ? { ...now, status: "waiting" } : { ...now, status: "failed", error: st ? "The run stopped because of an internal error." : "The run never started because the workflow engine wasn't answering. Start it again." });
+    if (!asked && now.trigger === "schedule") void scheduleFailed(store, r.workspace, now.workflowId, st ? "The run stopped because of an internal error." : "The run never started because the workflow engine wasn't answering.");
   }
 }
 // A durable run's outcome by id: finished, or still going. Only for the person who ran it, or an admin.
@@ -1048,6 +1053,8 @@ export function saveWorkflow(store: Store, identity: Identity, input: unknown, e
     proposal: applyFix ? undefined : existing?.proposal,
     // Which app each step's tool belongs to, so the workflow can run where the apps have other names.
     bindings: bindingsFor(store, w, data.steps, existing?.bindings),
+    // Changed, so the next scheduled failure is news again (workflow-alerts.ts).
+    scheduleAlertedAt: undefined,
     createdBy: owner,
     createdAt: existing?.createdAt ?? new Date().toISOString(),
   });
@@ -1128,7 +1135,10 @@ export async function runDueWorkflows(store: Store, services: ServiceAdapters, n
     const run = (workflow: Row, inputs: Record<string, unknown>, opts: RunOptions = {}) =>
       started.push(
         runWorkflow(store, services, identity, workflow, inputs, "schedule", { ...opts, runId }).then(moveOn, (e) => {
-          if (!e.engine) moveOn();
+          if (!e.engine) {
+            moveOn();
+            void scheduleFailed(store, d.workspace, wf.id, e.message);
+          }
           console.warn(`[${now.toISOString()}] scheduled workflow "${wf.name}" ${e.engine ? "will be tried again" : "failed"}: ${e.message}`);
         }),
       );
@@ -1137,6 +1147,7 @@ export async function runDueWorkflows(store: Store, services: ServiceAdapters, n
     // Someone who has left the workspace, or lost access to the workflow, no longer runs it.
     if (!identity || !identity.permissions.includes("call") || !visibleTo(wf, identity)) {
       moveOn();
+      void scheduleFailed(store, d.workspace, wf.id, "The person who set this schedule can no longer run it here. Someone with access has to set the schedule again.");
       store.audit(d.workspace, wf.scheduledBy, "workflow.schedule-skipped", wf.name);
       continue;
     }
@@ -1145,6 +1156,7 @@ export async function runDueWorkflows(store: Store, services: ServiceAdapters, n
       const opened = openInstall(store, identity, install);
       if (!opened || "error" in opened) {
         moveOn();
+        void scheduleFailed(store, d.workspace, wf.id, (opened && "error" in opened && opened.error) || "The shared workflow is no longer available.");
         store.audit(d.workspace, wf.scheduledBy, "workflow.schedule-skipped", wf.name);
         continue;
       }

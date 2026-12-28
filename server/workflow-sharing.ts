@@ -277,6 +277,7 @@ export function updateInstall(store: Store, identity: Identity, install: Row, in
     ...(data.visibility ? { visibility: data.visibility } : {}),
     defaults,
     schedule: schedule ?? null,
+    scheduleAlertedAt: undefined,
     scheduledBy: schedule ? (JSON.stringify(schedule) === JSON.stringify(install.schedule) ? install.scheduledBy || identity.user : identity.user) : null,
     name: wf.name,
   });

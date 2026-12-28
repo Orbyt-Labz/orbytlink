@@ -93,6 +93,32 @@ ${description ? `<p style="margin:0 0 12px;font-size:14px;line-height:20px">${es
   return { to, subject, text, html };
 }
 
+// A scheduled workflow failed with nobody watching (workflow-alerts.ts).
+export function scheduleFailedMail({ to, name, error, link }: { to: string; name: string; error: string; link: string }): Mail {
+  const subject = `Your scheduled workflow “${name}” failed`;
+  const next = "It stays on and runs again at its next time. You won't get another email about it until a scheduled run works or you change the workflow.";
+  const text = `The last scheduled run of “${name}” failed on OrbytLink.
+
+${error}
+
+${next}
+
+Open workflows: ${link}`;
+  const html = `<!doctype html><html><body style="margin:0;padding:32px 16px;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0a0a0a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e5e5e5;border-radius:8px">
+<tr><td style="padding:32px">
+<p style="margin:0 0 16px;font-size:14px;font-weight:600">OrbytLink</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:24px">The last scheduled run of <strong>${escape(name)}</strong> failed.</p>
+<p style="margin:0 0 12px;padding:12px;border:1px solid #e5e5e5;border-radius:8px;font-size:14px;line-height:20px">${escape(error)}</p>
+<p style="margin:0 0 24px;font-size:14px;line-height:20px;color:#737373">${next}</p>
+<a href="${escape(link)}" style="display:inline-block;padding:10px 16px;background:#0a0a0a;color:#ffffff;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none">Open workflows</a>
+</td></tr></table>
+<p style="margin:16px 0 0;font-size:12px;color:#a3a3a3">${escape(to)}</p>
+</td></tr></table></body></html>`;
+  return { to, subject, text, html };
+}
+
 // A new comment, reply or mention on a doc the person follows.
 export function docCommentMail({ to, author, title, body, quote, link, mentioned }: { to: string; author: string; title: string; body: string; quote?: string; link: string; mentioned: boolean }): Mail {
   const subject = mentioned ? `${author} mentioned you in “${title}”` : `${author} commented on “${title}”`;
