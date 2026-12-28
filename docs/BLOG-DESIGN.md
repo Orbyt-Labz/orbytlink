@@ -121,6 +121,7 @@ Posts live in the repo as Markdown with front matter, one file per post: `landin
 ```markdown
 ---
 title: How one /mcp endpoint replaces a pile of server configs
+seo_title: One /mcp endpoint for every agent   # optional, 42 characters or fewer: a shorter title tag
 slug: one-mcp-endpoint
 date: 2026-11-24
 updated: 2026-11-24        # optional; shown when different from date

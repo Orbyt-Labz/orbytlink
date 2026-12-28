@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workflows · OrbytLink</title>
 <meta name="description" content="Browse repeatable workflow templates bundled with OrbytLink.">
-<link rel="canonical" href="https://orbytlink.com/workflows.html">
+<link rel="canonical" href="https://orbytlink.com/workflows">
 <meta property="og:title" content="Workflows · OrbytLink">
 <meta property="og:description" content="Browse repeatable workflow templates bundled with OrbytLink.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://orbytlink.com/workflows.html">
+<meta property="og:url" content="https://orbytlink.com/workflows">
 <meta property="og:image" content="https://orbytlink.com/og-image.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -33,6 +33,7 @@
 <script src="catalog-logos.js" defer></script>
 <script src="model-data.js" defer></script>
 <script src="model-catalog.js" defer></script>
+<script src="catalog-view.js" defer></script>
 <script src="catalog.js" defer></script>
 </head><body>
 <a class="skip-link" href="#catalog">Skip to catalog</a>
@@ -68,10 +69,10 @@
     <a class="brand" href="./#top" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
     <nav class="nav" aria-label="Main">
       <a href="./#how">How it works</a>
-      <a href="skills.html">Skills</a>
-      <a href="tools.html">Tools</a>
-      <a href="models.html">AI models</a>
-      <a href="workflows.html" aria-current="page">Workflows</a>
+      <a href="/skills">Skills</a>
+      <a href="/tools">Tools</a>
+      <a href="/models">AI models</a>
+      <a href="/workflows" aria-current="page">Workflows</a>
       <a href="/blog/">Blog</a>
     </nav>
     <div class="head-actions">
@@ -86,10 +87,10 @@
 <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">
   <a href="./#how">How it works</a>
   <a href="./#software">Your software</a>
-  <a href="skills.html">Skills</a>
-  <a href="tools.html">Tools</a>
-  <a href="models.html">AI models</a>
-  <a href="workflows.html" aria-current="page">Workflows</a>
+  <a href="/skills">Skills</a>
+  <a href="/tools">Tools</a>
+  <a href="/models">AI models</a>
+  <a href="/workflows" aria-current="page">Workflows</a>
   <a href="/blog/">Blog</a>
   <a href="./#who">Who it's for</a>
   <a href="https://app.orbytlink.com/">Log in</a>
@@ -101,24 +102,28 @@
 <aside class="catalog-sidebar" aria-label="Catalog navigation">
 <a class="back-link" href="./">Back to home</a>
 <nav class="catalog-nav" aria-label="Browse catalog">
-<a href="skills.html" data-view="skills"><svg aria-hidden="true"><use href="#i-file"/></svg>Skills <span id="skills-count"></span></a>
-<a href="tools.html" data-view="tools"><svg aria-hidden="true"><use href="#i-grid"/></svg>Tools <span id="tools-count"></span></a>
-<a href="models.html" data-view="models"><svg aria-hidden="true"><use href="#i-spark"/></svg>AI models <span id="models-count"></span></a>
-<a href="workflows.html" data-view="workflows"><svg aria-hidden="true"><use href="#i-flow"/></svg>Workflows <span id="workflows-count"></span></a>
+<a href="/skills" data-view="skills"><svg aria-hidden="true"><use href="#i-file"/></svg>Skills <span id="skills-count">16</span></a>
+<a href="/tools" data-view="tools"><svg aria-hidden="true"><use href="#i-grid"/></svg>Tools <span id="tools-count">193</span></a>
+<a href="/models" data-view="models"><svg aria-hidden="true"><use href="#i-spark"/></svg>AI models <span id="models-count">498</span></a>
+<a href="/workflows" data-view="workflows"><svg aria-hidden="true"><use href="#i-flow"/></svg>Workflows <span id="workflows-count">5</span></a>
 </nav>
 <p class="sidebar-note">Skills guide your agent.<br>Tools do the work.<br>Workflows make it repeatable.</p>
 </aside>
 <main id="catalog" tabindex="-1">
 <header class="catalog-heading"><h1 id="view-title">Workflows</h1><p id="view-description">Explore workflow templates for repeatable work.</p></header>
+<!-- intro:start --><div class="catalog-intro">
+<p>A workflow is a fixed, ordered list of tool calls that runs the same way every time. When an agent finishes a task well, OrbytLink can capture it as a workflow, so the next run follows the same steps instead of being worked out again.</p>
+<p>This page lists the 5 templates that ship with OrbytLink. Each one names the apps it uses and the steps it takes. To use a template, connect the apps it needs, review the matched tools and inputs, then turn it on. You can run a workflow on demand or on a schedule. Workflows can include decision steps and retries, and every run keeps a step-by-step log. You can also export a workflow to a plain Markdown file and import it again. Browse the <a href="/tools">tools</a> to see which apps you can connect.</p>
+</div><!-- intro:end -->
 <div class="catalog-controls"><div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="catalog-search" type="search" aria-label="Search workflows" placeholder="Search workflows" autocomplete="off"></div><label class="category-field"><span class="sr-only">Category</span><select id="catalog-category" aria-label="Category"><option value="">All categories</option></select></label><label class="category-field" id="provider-filter" hidden><span class="sr-only">Model creator</span><select id="catalog-provider" aria-label="Model creator"><option value="">All creators</option></select></label></div>
 <p id="model-price-note" class="model-price-note" hidden></p>
-<p id="result-count" class="result-count" role="status" aria-live="polite"></p>
-<div id="catalog-results"></div>
+<p id="result-count" class="result-count" role="status" aria-live="polite">5 of 5 workflows</p>
+<div id="catalog-results" data-view="workflows"><!-- list:start --><section class="catalog-group"><h2>Workflow templates<span>5</span></h2><div class="catalog-grid"><details class="catalog-item"><summary><div class="item-copy"><h3 class="item-title">File an issue and announce it</h3><p class="item-description">Create a Linear issue, then post its title to a Slack channel.</p><p class="item-source">Linear → Slack</p></div><span class="item-toggle" aria-hidden="true">+</span></summary><div class="item-detail"><ol><li><strong>Linear</strong> · Create a Linear issue</li><li><strong>Slack</strong> · Send a Slack message</li></ol><p><a href="https://app.orbytlink.com/">Open your workspace</a></p></div></details><details class="catalog-item"><summary><div class="item-copy"><h3 class="item-title">Post an update and log it</h3><p class="item-description">Share an update in Slack and append it as a row in a Google Sheet.</p><p class="item-source">Slack → Google Sheets</p></div><span class="item-toggle" aria-hidden="true">+</span></summary><div class="item-detail"><ol><li><strong>Slack</strong> · Send a Slack message</li><li><strong>Google Sheets</strong> · Append a row</li></ol><p><a href="https://app.orbytlink.com/">Open your workspace</a></p></div></details><details class="catalog-item"><summary><div class="item-copy"><h3 class="item-title">Write a Notion page and share it</h3><p class="item-description">Create a page in Notion, then post a note about it in Slack.</p><p class="item-source">Notion → Slack</p></div><span class="item-toggle" aria-hidden="true">+</span></summary><div class="item-detail"><ol><li><strong>Notion</strong> · Create a Notion page</li><li><strong>Slack</strong> · Send a Slack message</li></ol><p><a href="https://app.orbytlink.com/">Open your workspace</a></p></div></details><details class="catalog-item"><summary><div class="item-copy"><h3 class="item-title">Draft an email from notes</h3><p class="item-description">Turn rough notes into a Gmail draft, ready to review and send.</p><p class="item-source">Decision → Gmail</p></div><span class="item-toggle" aria-hidden="true">+</span></summary><div class="item-detail"><ol><li><strong>Decision</strong> · Write the email</li><li><strong>Gmail</strong> · Create a draft</li></ol><p><a href="https://app.orbytlink.com/">Open your workspace</a></p></div></details><details class="catalog-item"><summary><div class="item-copy"><h3 class="item-title">Summarise open issues for the team</h3><p class="item-description">Read your Linear issues, have them summarised into a short digest, and post it to Slack.</p><p class="item-source">Linear → Decision → Slack</p></div><span class="item-toggle" aria-hidden="true">+</span></summary><div class="item-detail"><ol><li><strong>Linear</strong> · List issues</li><li><strong>Decision</strong> · Write the digest</li><li><strong>Slack</strong> · Send a Slack message</li></ol><p><a href="https://app.orbytlink.com/">Open your workspace</a></p></div></details></div></section><!-- list:end --></div>
 <div id="empty-state" hidden><h2>No matches found</h2><p>Try another search or browse all categories.</p><button id="clear-filters" type="button">Clear filters</button></div>
-<p id="catalog-note" class="catalog-note"></p>
-<noscript><p>Enable JavaScript to browse and filter this catalog.</p></noscript>
+<p id="catalog-note" class="catalog-note">These templates ship with OrbytLink. Connect the required apps, review the matched tools and inputs, then enable your workflow.</p>
+<noscript><p>Enable JavaScript to search and filter this catalog.</p></noscript>
 </main>
 </div>
-<footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="about.html">About</a><a href="pricing.html">Pricing</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="refund.html">Refunds</a><a href="contact.html">Contact</a></nav></footer>
+<footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav></footer>
 <script src="/ref.js" defer></script>
 </body></html>

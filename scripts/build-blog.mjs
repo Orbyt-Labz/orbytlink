@@ -186,7 +186,7 @@ const themeScript = grab(/<script>document.documentElement.dataset.theme[^<]*<\/
 const sprite = grab(/<svg width="0"[\s\S]*?<\/svg>/, "logo sprite");
 const header = grab(/<header class="site-header">[\s\S]*?<\/header>/, "header");
 let footer = grab(/<footer class="site-footer">[\s\S]*?<\/footer>/, "footer").replace(' aria-current="page"', "");
-if (!footer.includes('href="/blog/"')) footer = footer.replace('<a href="/pricing.html">', '<a href="/blog/">Blog</a><a href="/pricing.html">');
+if (!footer.includes('href="/blog/"')) footer = footer.replace('<a href="/pricing">', '<a href="/blog/">Blog</a><a href="/pricing">');
 const blogStyle = `<style>
 .body { max-width: 704px; }
 .body p, .body li { font-size: 17px; line-height: 28px; }
@@ -241,14 +241,14 @@ const blogStyle = `<style>
 </style>`;
 
 const DEFAULT_IMAGE = { url: `${SITE}/og-image.png?v=2`, width: 1200, height: 630 };
-function page({ title, description, path, type = "website", body, extraHead = "", crumbs, image = DEFAULT_IMAGE }) {
+function page({ title, headTitle = title, description, path, type = "website", body, extraHead = "", crumbs, image = DEFAULT_IMAGE }) {
   const url = `${SITE}${path}`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
+<title>${esc(headTitle)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="${esc(title)}">
@@ -312,6 +312,7 @@ if (existsSync(SRC)) {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(meta.slug || ""))) fail(file, "slug: lower-case words joined by hyphens");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.date)) fail(file, "date: YYYY-MM-DD");
     if (String(meta.summary || "").length > 160) fail(file, `summary is ${meta.summary.length} characters; keep it to 160 or fewer`);
+    if (meta.seo_title !== undefined && `${meta.seo_title} · OrbytLink Blog`.length >= 60) fail(file, "seo_title: keep it to 42 characters or fewer, so the title tag stays under 60");
     if (!Array.isArray(meta.tags) || meta.tags.length < 1 || meta.tags.length > 3) fail(file, "tags: one to three");
     if (seen.has(meta.slug)) fail(file, `slug "${meta.slug}" is used twice`);
     seen.add(meta.slug);
@@ -384,6 +385,7 @@ for (const p of posts) {
     join(OUT, p.slug, "index.html"),
     page({
       title: `${p.title} · OrbytLink Blog`,
+      headTitle: `${p.seo_title || p.title} · OrbytLink Blog`,
       description: p.summary,
       path: `/blog/${p.slug}/`,
       type: "article",

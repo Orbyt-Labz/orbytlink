@@ -21,7 +21,7 @@ OrbytLink is a gateway for AI agents. A team connects each app once (an MCP serv
 ## Key pages
 
 - [Home](https://orbytlink.com/): OrbytLink’s product, workflow, and security overview
-- [Skills and workflows](https://orbytlink.com/skills.html): bundled agent skills, workflow templates, and tool references
+- [Skills and workflows](https://orbytlink.com/skills): bundled agent skills, workflow templates, and tool references
 - [Privacy policy](https://orbytlink.com/privacy): how OrbytLink handles website and account data
 - [Terms of service](https://orbytlink.com/terms): terms for using OrbytLink
 - [Pricing](https://orbytlink.com/pricing): free gateway in early access; AI models paid from prepaid credit at provider price plus 5%

@@ -67,3 +67,7 @@
 }
 /* Keep visually hidden table labels inside the scroll container's bounds. */
 .model-table-scroll{position:relative}
+.catalog-footer nav{flex-wrap:wrap}[data-view="tools"] .catalog-grid{align-items:stretch}
+/* Page introduction and the one-line description under a tool's name. */
+.catalog-intro{max-width:65ch;margin-top:16px;color:var(--text-2);font-size:14px;line-height:24px}.catalog-intro p+p{margin-top:12px}.catalog-intro a{text-decoration:underline;text-underline-offset:2px}
+.tool-about{color:var(--muted);font-size:12px;line-height:16px;font-weight:400;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

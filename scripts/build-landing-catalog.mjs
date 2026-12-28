@@ -1,4 +1,4 @@
-// Refresh with: node --import tsx scripts/build-landing-catalog.mjs
+// Refresh with: npm run landing (then scripts/build-landing-pages.mjs writes the lists into the pages)
 import fs from 'node:fs';
 import { vendoredSkills } from '../server/skills-data.ts';
 import { workflowTemplates } from '../src/workflow-templates.ts';
@@ -60,6 +60,8 @@ for (const preset of connectionPresets) {
     sources: [],
   });
 }
+// The app's own one-line description, where the tool is one of its verified connections.
+for (const preset of connectionPresets) tools.get(preset.name.toLowerCase()).description = preset.description;
 const existingLogoScript = fs.readFileSync('landing/catalog-logos.js', 'utf8');
 const logosMatch = existingLogoScript.match(/window\.orbytLogos = (.*);\s*$/s);
 const logos = logosMatch ? JSON.parse(logosMatch[1]) : {};

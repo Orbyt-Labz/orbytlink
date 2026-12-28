@@ -6,6 +6,10 @@
   const context = count => count ? count.toLocaleString('en-US') + ' tokens' : 'Not specified';
   window.orbytModelView = {
     provider,
+    // Every model in one table per category, for the page source: names, creators and rates only.
+    renderAll(items) {
+      return [...Map.groupBy(items,item=>item.category)].map(([category, models])=>`<section class="catalog-group model-group"><h2>${escape(category)}</h2><div class="model-table-scroll" tabindex="0" role="region" aria-label="${escape(category)} pricing"><table class="model-table"><caption class="sr-only">${escape(category)} prices in USD. Units are shown with each rate.</caption><thead><tr><th scope="col">Model</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">Other usage</th><th></th></tr></thead><tbody>${models.map(model=>`<tr class="model-row"><th scope="row"><span class="model-name">${escape(model.name)}</span><span class="model-meta">${escape(provider(model.provider))}</span></th><td>${rate(model.inputRate)}</td><td>${rate(model.outputRate)}</td><td>${model.rates.length ? rate(model.extraRate) : '<span class="price-pending">Price pending</span>'}</td><td></td></tr>`).join('\n')}</tbody></table></div></section>`).join('\n');
+    },
     render(items, page) {
       const start=page*40, visible=items.slice(start,start+40);
       const groups=Map.groupBy(visible,item=>item.category);

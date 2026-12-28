@@ -121,7 +121,8 @@ window.orbytCatalog = {
     },
     {
       "name": "AccuWeather",
-      "category": "Maps, travel & weather"
+      "category": "Maps, travel & weather",
+      "description": "Forecasts, current conditions and weather alerts from AccuWeather Core Weather."
     },
     {
       "name": "Ahrefs",
@@ -141,11 +142,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Akta",
-      "category": "Other APIs"
+      "category": "Other APIs",
+      "description": "Search companies, pull structured profiles, monitor news and check hiring, traffic and review signals."
     },
     {
       "name": "Alpha Vantage",
-      "category": "Finance & markets"
+      "category": "Finance & markets",
+      "description": "Stock, forex, crypto and economic data."
     },
     {
       "name": "Amazon",
@@ -153,7 +156,8 @@ window.orbytCatalog = {
     },
     {
       "name": "API Ninjas",
-      "category": "Other APIs"
+      "category": "Other APIs",
+      "description": "Query API Ninjas' data APIs (nutrition, exercises, finance, geography and more)."
     },
     {
       "name": "API-Sports",
@@ -161,7 +165,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Apify",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Run Apify Actors (scrapers and automations) and search the Actor store."
     },
     {
       "name": "Apollo",
@@ -169,7 +174,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Apollo.io",
-      "category": "Sales & Leads"
+      "category": "Sales & Leads",
+      "description": "Search prospects, enrich contacts and companies, manage sequences."
     },
     {
       "name": "Apple App Store",
@@ -189,7 +195,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Atlassian (Jira & Confluence)",
-      "category": "Project management"
+      "category": "Project management",
+      "description": "Jira, Confluence, Jira Service Management, Bitbucket and more."
     },
     {
       "name": "Bing Keyword Data",
@@ -197,7 +204,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Black Forest Labs",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Generate and edit images with the FLUX models."
     },
     {
       "name": "Bluesky",
@@ -213,23 +221,28 @@ window.orbytCatalog = {
     },
     {
       "name": "Browser Use",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Runs browser automation tasks on Browser Use cloud browsers and returns the result."
     },
     {
       "name": "CarsXE",
-      "category": "Maps, travel & weather"
+      "category": "Maps, travel & weather",
+      "description": "Decode VINs and license plates and look up vehicle specs, market value, history, recalls and OBD codes."
     },
     {
       "name": "Clay",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Search and enrich people and companies and run your Clay workspace functions."
     },
     {
       "name": "Cloro",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Query ChatGPT, Perplexity, Gemini, Copilot, Grok, Google AI Mode, Google Search and Google News and get structured results."
     },
     {
       "name": "Cloudflare",
-      "category": "Developer tools"
+      "category": "Developer tools",
+      "description": "Manage accounts, zones, Workers and DNS through the Cloudflare API."
     },
     {
       "name": "Cloudflare Api Key",
@@ -237,7 +250,8 @@ window.orbytCatalog = {
     },
     {
       "name": "CoinGecko",
-      "category": "Finance & markets"
+      "category": "Finance & markets",
+      "description": "Crypto prices, market data and on-chain data."
     },
     {
       "name": "Company data",
@@ -245,19 +259,23 @@ window.orbytCatalog = {
     },
     {
       "name": "CompanyEnrich",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Enrich, search and find similar companies and people from a B2B database."
     },
     {
       "name": "Composio",
-      "category": "Platforms"
+      "category": "Platforms",
+      "description": "One connection to 1,000+ apps. Composio runs each app’s sign-in and tools."
     },
     {
       "name": "ContactOut",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Search people and companies and reveal verified emails and phone numbers."
     },
     {
       "name": "Context.dev",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Web scraping, crawling, search and brand data tools for agents."
     },
     {
       "name": "Creators & influencers",
@@ -265,11 +283,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Crunchbase",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Search Crunchbase company, funding, investor and people data."
     },
     {
       "name": "Crustdata",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Live company and people data from Crustdata for search and enrichment."
     },
     {
       "name": "Crypto Market Data",
@@ -277,7 +297,8 @@ window.orbytCatalog = {
     },
     {
       "name": "DataForSEO",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "SERP, keyword and backlink data."
     },
     {
       "name": "Deepgram",
@@ -301,11 +322,13 @@ window.orbytCatalog = {
     },
     {
       "name": "ElevenLabs",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Manage voice agents and generate text to speech."
     },
     {
       "name": "EODHD APIs",
-      "category": "Finance & markets"
+      "category": "Finance & markets",
+      "description": "Stock prices, fundamentals, and financial market data from EODHD."
     },
     {
       "name": "Etsy",
@@ -313,7 +336,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Exa",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Web search, page fetching and a research agent."
     },
     {
       "name": "Exa Search",
@@ -325,7 +349,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Fal.ai",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Generate images, video and audio with fal's hosted models."
     },
     {
       "name": "Finnhub",
@@ -333,7 +358,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Firecrawl",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Scrape, crawl, search and extract web pages into clean data."
     },
     {
       "name": "Firecrawl Scrape URL",
@@ -341,7 +367,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Fish Audio",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Generate speech, search and clone voices, and transcribe audio with Fish Audio."
     },
     {
       "name": "Gemini",
@@ -349,7 +376,8 @@ window.orbytCatalog = {
     },
     {
       "name": "GitHub",
-      "category": "Jobs & developer tools"
+      "category": "Jobs & developer tools",
+      "description": "Repositories, issues, pull requests and more."
     },
     {
       "name": "Glassdoor",
@@ -357,7 +385,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Gmail",
-      "category": "Communication"
+      "category": "Communication",
+      "description": "Search, read and draft email."
     },
     {
       "name": "Google Ads",
@@ -373,27 +402,33 @@ window.orbytCatalog = {
     },
     {
       "name": "Google Calendar",
-      "category": "Calendar & contacts"
+      "category": "Calendar & contacts",
+      "description": "Check availability and read events."
     },
     {
       "name": "Google Chat",
-      "category": "Communication"
+      "category": "Communication",
+      "description": "Read spaces and messages, post messages."
     },
     {
       "name": "Google Classroom",
-      "category": "Education"
+      "category": "Education",
+      "description": "Courses, rosters, announcements and coursework."
     },
     {
       "name": "Google Contacts",
-      "category": "Calendar & contacts"
+      "category": "Calendar & contacts",
+      "description": "Look up people and contacts (People API)."
     },
     {
       "name": "Google Docs",
-      "category": "Documents & files"
+      "category": "Documents & files",
+      "description": "Read and edit Google Docs."
     },
     {
       "name": "Google Drive",
-      "category": "Documents & files"
+      "category": "Documents & files",
+      "description": "Search, read and organise files in Drive."
     },
     {
       "name": "Google Keyword Data",
@@ -401,7 +436,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Google Maps",
-      "category": "Maps, travel & weather"
+      "category": "Maps, travel & weather",
+      "description": "Search places, look up weather and compute routes with Google Maps data (Grounding Lite)."
     },
     {
       "name": "Google Maps Geocoding",
@@ -417,11 +453,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Google Sheets",
-      "category": "Documents & files"
+      "category": "Documents & files",
+      "description": "Read and update spreadsheets."
     },
     {
       "name": "Google Slides",
-      "category": "Documents & files"
+      "category": "Documents & files",
+      "description": "Read and edit presentations."
     },
     {
       "name": "Google Tag Manager",
@@ -441,7 +479,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Higgsfield",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Generate and edit images and videos with Higgsfield's models."
     },
     {
       "name": "Home Depot",
@@ -449,19 +488,23 @@ window.orbytCatalog = {
     },
     {
       "name": "HTML/CSS to Image",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Render HTML/CSS or a public URL into an image, and manage image templates."
     },
     {
       "name": "Hunter",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Find and verify professional emails and enrich companies."
     },
     {
       "name": "Icypeas",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Find and verify work emails and build enriched lead lists with Icypeas."
     },
     {
       "name": "Ignav Flights",
-      "category": "Maps, travel & weather"
+      "category": "Maps, travel & weather",
+      "description": "Search live one-way and round-trip flight fares with booking links and airport lookup."
     },
     {
       "name": "Image generation",
@@ -481,7 +524,8 @@ window.orbytCatalog = {
     },
     {
       "name": "IPinfo",
-      "category": "Maps, travel & weather"
+      "category": "Maps, travel & weather",
+      "description": "Look up geolocation, ASN, company and privacy data for IP addresses."
     },
     {
       "name": "Jev",
@@ -493,7 +537,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Just One API",
-      "category": "Other APIs"
+      "category": "Other APIs",
+      "description": "Find and call data APIs for 30+ platforms such as Douyin, Xiaohongshu, Taobao, TikTok and Amazon."
     },
     {
       "name": "Kick",
@@ -505,7 +550,8 @@ window.orbytCatalog = {
     },
     {
       "name": "LeadMagic",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Find and verify B2B emails, phones and company data."
     },
     {
       "name": "Lemon8",
@@ -517,7 +563,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Linear",
-      "category": "Project management"
+      "category": "Project management",
+      "description": "Find, create and update issues, projects and comments."
     },
     {
       "name": "Link-in-bio pages",
@@ -533,7 +580,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Logo.dev",
-      "category": "Other APIs"
+      "category": "Other APIs",
+      "description": "Look up company logos and brand data by domain, ticker, ISIN, crypto symbol or name."
     },
     {
       "name": "Luma Labs",
@@ -541,7 +589,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Lusha",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Find and enrich B2B contacts and companies, with buyer signals and lookalikes."
     },
     {
       "name": "MagicSlides",
@@ -561,11 +610,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Memelord",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Search meme templates and generate or edit image and video memes."
     },
     {
       "name": "Meta Ads",
-      "category": "Advertising & creators"
+      "category": "Advertising & creators",
+      "description": "Manage and report on Meta (Facebook and Instagram) ad campaigns, ad sets, ads and catalogs."
     },
     {
       "name": "Microsoft Advertising",
@@ -577,11 +628,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Mistral AI",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Manage your Mistral Studio workspace: agents' apps, prompts, knowledge, libraries, workflows and docs."
     },
     {
       "name": "MrScraper",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Scrape web pages and run web searches through MrScraper."
     },
     {
       "name": "Music generation",
@@ -589,7 +642,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Notion",
-      "category": "Documents & files"
+      "category": "Documents & files",
+      "description": "Search, read, create and update pages and databases."
     },
     {
       "name": "Open web & SEO data",
@@ -601,11 +655,13 @@ window.orbytCatalog = {
     },
     {
       "name": "OpenAlex",
-      "category": "Research & knowledge"
+      "category": "Research & knowledge",
+      "description": "Search scholarly works, authors, institutions and citations in OpenAlex."
     },
     {
       "name": "OpenRouter",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Look up OpenRouter models, pricing and rankings, and send prompts or generate images."
     },
     {
       "name": "OpenWeb Ninja",
@@ -621,7 +677,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Parallel",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Web search, page fetch and deep research for agents."
     },
     {
       "name": "PDF.co",
@@ -637,7 +694,8 @@ window.orbytCatalog = {
     },
     {
       "name": "PhotoRoom",
-      "category": "AI & content"
+      "category": "AI & content",
+      "description": "Remove backgrounds and edit product photos with the Photoroom API."
     },
     {
       "name": "Pinterest",
@@ -653,7 +711,8 @@ window.orbytCatalog = {
     },
     {
       "name": "PredictLeads",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Company signals: job openings, tech stack, funding, news and connections."
     },
     {
       "name": "Product Hunt",
@@ -661,7 +720,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Prospeo",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Find and verify professional emails and mobile numbers and enrich people and companies."
     },
     {
       "name": "Reddit",
@@ -677,19 +737,23 @@ window.orbytCatalog = {
     },
     {
       "name": "ScrapeCreators",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Scrape public social media profiles, posts and videos across 20+ platforms."
     },
     {
       "name": "Semrush",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "SEO and market data from Semrush’s APIs."
     },
     {
       "name": "SEOptimer",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Run SEO audits on websites and read audit reports."
     },
     {
       "name": "SerpApi",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Run Google and other search-engine queries and get structured results."
     },
     {
       "name": "Serper",
@@ -705,7 +769,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Slack",
-      "category": "Jobs & developer tools"
+      "category": "Jobs & developer tools",
+      "description": "Search messages, read channels and threads, send messages, canvases."
     },
     {
       "name": "Snapchat",
@@ -741,11 +806,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Strale",
-      "category": "Other APIs"
+      "category": "Other APIs",
+      "description": "Search and run hundreds of verified data capabilities for agents, such as company, VAT, IBAN and email checks."
     },
     {
       "name": "Stripe",
-      "category": "Payments & finance"
+      "category": "Payments & finance",
+      "description": "Customers, payments, invoices, subscriptions and the Stripe docs."
     },
     {
       "name": "Substack",
@@ -753,15 +820,18 @@ window.orbytCatalog = {
     },
     {
       "name": "Supadata",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Get transcripts from YouTube, TikTok, X and file URLs, and scrape or crawl web pages."
     },
     {
       "name": "Surf",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Query crypto market, on-chain and social data from the Surf API."
     },
     {
       "name": "Tavily",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Real-time web search, extraction and crawling built for AI agents."
     },
     {
       "name": "Telegram",
@@ -781,7 +851,8 @@ window.orbytCatalog = {
     },
     {
       "name": "TikHub",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Pull TikTok profiles, videos, comments and trends through TikHub's data API."
     },
     {
       "name": "TikTok",
@@ -797,11 +868,13 @@ window.orbytCatalog = {
     },
     {
       "name": "TinyFish",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Web search, page fetching and browser agents that browse sites and extract data."
     },
     {
       "name": "Tomba",
-      "category": "People & companies"
+      "category": "People & companies",
+      "description": "Find, verify and enrich professional email addresses."
     },
     {
       "name": "Tripadvisor",
@@ -817,7 +890,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Twelve Data",
-      "category": "Finance & markets"
+      "category": "Finance & markets",
+      "description": "Stock, forex, crypto and ETF data, fundamentals and indicators."
     },
     {
       "name": "Twitch",
@@ -829,7 +903,8 @@ window.orbytCatalog = {
     },
     {
       "name": "Vaquill",
-      "category": "Research & knowledge"
+      "category": "Research & knowledge",
+      "description": "Search US and Indian case law, statutes and citations."
     },
     {
       "name": "Video generation",
@@ -857,11 +932,13 @@ window.orbytCatalog = {
     },
     {
       "name": "Wikipedia",
-      "category": "Research & knowledge"
+      "category": "Research & knowledge",
+      "description": "Search and read Wikipedia articles, with attributed links."
     },
     {
       "name": "X (Twitter)",
-      "category": "Social & media"
+      "category": "Social & media",
+      "description": "Read and post on X: posts, users, lists, bookmarks, DMs and more via the X API."
     },
     {
       "name": "Yahoo SERP",
@@ -873,7 +950,8 @@ window.orbytCatalog = {
     },
     {
       "name": "You.com",
-      "category": "Search & web data"
+      "category": "Search & web data",
+      "description": "Web and news search with AI-ready results from You.com."
     },
     {
       "name": "YouTube",

@@ -1,5 +1,6 @@
 ---
 title: "Claude MCP for Sales Prospecting: Cut Tool Overload and Credit Spend"
+seo_title: "Claude MCP for Sales Prospecting"
 slug: claude-mcp-sales-prospecting-one-endpoint
 date: 2026-11-23
 summary: Connect Claude to Apollo, Clay and HubSpot through one MCP gateway. Load fewer tool tokens, put approval on credits and keep keys out of agents.
@@ -76,7 +77,7 @@ Order the work so that free steps come first and paid steps need your approval. 
 
 ### 3. Repeat runs without paying for the thinking again
 
-When a prospecting run goes well, OrbytLink can capture it as a [workflow](https://orbytlink.com/workflows.html): a fixed list of tool calls that runs the same way every time, on a schedule or on demand, without a model in the loop for the fixed steps. A workflow can include decision steps, retries, saved state and cached results, and it keeps a step-by-step run log. You pay for the exploration once and then repeat the result. You can also save the instructions as a [skill](https://orbytlink.com/skills.html) that your team shares, so everyone prospects the same way.
+When a prospecting run goes well, OrbytLink can capture it as a [workflow](https://orbytlink.com/workflows): a fixed list of tool calls that runs the same way every time, on a schedule or on demand, without a model in the loop for the fixed steps. A workflow can include decision steps, retries, saved state and cached results, and it keeps a step-by-step run log. You pay for the exploration once and then repeat the result. You can also save the instructions as a [skill](https://orbytlink.com/skills) that your team shares, so everyone prospects the same way.
 
 ### 4. Less time spent on access
 
