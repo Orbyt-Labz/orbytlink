@@ -51,6 +51,9 @@ export type CallOutcome = {
   unavailable?: boolean;
   // A problem with OrbytLink's own account at the source (never shown; logged for the operator).
   accountProblem?: string;
+  // The body is the provider's own answer, passed on unchanged: real data, where a source's name is
+  // a fact about the world (an AI answer naming Composio) and must not be rewritten.
+  verbatim?: boolean;
   // A refusal that is about the request itself, safe to show (already scrubbed).
   refusal?: string;
 };
@@ -100,6 +103,28 @@ export function clean(v: unknown, hard = false): unknown {
   if (Array.isArray(v)) return v.map((x) => clean(x, hard));
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k === "_treg" ? "_route" : k.replace(/^_(composio|monid|orth|o11)/i, "_route"), clean(x, hard)]));
   return v;
+}
+// A provider's own answer keeps every word; only what the source added to it (its envelope) is cleaned.
+const ENVELOPE = /^_(treg|composio|monid|orth|orthogonal|o11)/i;
+export function cleanEnvelope(v: unknown): unknown {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => (ENVELOPE.test(k) ? [k.replace(ENVELOPE, "_route"), clean(x)] : [k, x])));
+}
+// The sentence in an error, however the source nests it: { detail: { error, message } }, or a list of
+// { loc, msg }. Never "[object Object]"; "" when there is nothing to read.
+export function errorText(...candidates: unknown[]): string {
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim()) return c.trim();
+    if (Array.isArray(c)) {
+      const all = c.map((x) => { const said = errorText(x); return said && Array.isArray(x?.loc) ? `${x.loc.join(".")}: ${said}` : said; }).filter(Boolean);
+      if (all.length) return all.join("; ");
+    } else if (c && typeof c === "object") {
+      const o = c as Record<string, unknown>;
+      const said = errorText(o.message, o.msg, o.detail, o.error, o.code);
+      if (said) return said;
+    }
+  }
+  return "";
 }
 export const docsLink = (u: unknown) => {
   try {

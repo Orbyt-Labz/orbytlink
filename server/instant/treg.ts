@@ -1,5 +1,5 @@
 import type { Row } from "../store.js";
-import { clean, docsLink, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
+import { clean, docsLink, errorText, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
 
 // Source A: a tool exchange whose hosted API relays each provider's native API (method, path and
 // body unchanged), injects its own credential, and reports the cost in a header. Its public catalog
@@ -107,13 +107,21 @@ export const sourceA: Upstream = {
     const cost = Number(res.headers.get("X-Treg-Cost-Micro") || 0);
     const text = (await res.text()).slice(0, 400_000);
     const json = readJson(text);
-    const out: CallOutcome = { status: res.status, text, json, costMicro: Number.isFinite(cost) && cost > 0 ? cost : 0, servedBy: res.headers.get("X-Treg-Served-By") || undefined, pending: res.status === 202 };
+    const out: CallOutcome = { status: res.status, text, json, costMicro: Number.isFinite(cost) && cost > 0 ? cost : 0, servedBy: res.headers.get("X-Treg-Served-By") || undefined, pending: res.status === 202, verbatim: !r.best };
     if (res.headers.get("X-Treg-Error")) {
-      const code = String((json as any)?.error || "");
+      // Its errors come as { error, message } or wrapped: { detail: { error, message, … } }.
+      const j = json as any;
+      const e = j?.detail && typeof j.detail === "object" && !Array.isArray(j.detail) ? j.detail : (j ?? {});
+      const code = typeof e.error === "string" ? e.error : "";
       if (ACCOUNT.test(code) || res.status === 401) return { ...out, unavailable: true, accountProblem: `${res.status} ${code}` };
       if (BUSY.test(code) || res.status === 429 || res.status >= 500) return { ...out, unavailable: true };
-      if (code === "route_max_cost") return { ...out, refusal: "This call could cost more than its limit. Ask for fewer results, or raise maxCost." };
-      return { ...out, refusal: scrub(String((json as any)?.message || (json as any)?.detail || code || `The tool refused the request (HTTP ${res.status}).`)).slice(0, 500) };
+      if (code === "route_max_cost") {
+        // Usually the tool's price is too low for a whole call: the operator has to raise it.
+        const needs = num(e.estimated_cost_micro);
+        console.error(`[instant] ${r.ref} needs $${((needs ?? 0) / 1e6).toFixed(6)} but its price allows $${input.maxCostUsd.toFixed(6)}`);
+        return { ...out, refusal: `Not sent: the provider needs ${needs ? `about $${(needs / 1e6).toFixed(4)}` : "more"} for this call, which is over the limit its current price allows. Nothing was charged. Asking for fewer results can help.` };
+      }
+      return { ...out, refusal: scrub(errorText(e, j) || `The tool refused the request (HTTP ${res.status}).`).slice(0, 500) };
     }
     // The provider's own 429 or 5xx: another source may get through.
     if (res.status === 429 || res.status >= 500) return { ...out, unavailable: true };

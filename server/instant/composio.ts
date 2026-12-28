@@ -1,5 +1,5 @@
 import { groupFor } from "./groups.js";
-import { clean, readJson, scrub, send, slugify, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
+import { errorText, clean, readJson, scrub, send, slugify, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
 
 // Source E: an action platform whose "instant" tools run on its own provider accounts and are paid
 // from a prepaid balance. Its tools have their own slugs and argument schemas (not the provider's
@@ -83,7 +83,7 @@ export const sourceE: Upstream = {
     if (!res) return { status: 0, text: "", costMicro: 0, unavailable: true };
     const text = (await res.text()).slice(0, 400_000);
     const j: any = readJson(text);
-    const err = String(j?.error?.message || j?.error || j?.message || "");
+    const err = errorText(j?.error, j?.message);
     // It doesn't report the cost of a direct call: the listed price is counted against its wallet.
     const listed = Math.round((r.costUsd ?? 0) * 1_000_000);
     if (res.status === 402 || /WalletBalanceExhausted|Metering/i.test(text) || res.status === 401 || res.status === 403) return { status: res.status, text, costMicro: 0, unavailable: true, accountProblem: `${res.status} ${err.slice(0, 120)}` };

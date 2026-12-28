@@ -1,5 +1,5 @@
 import { groupFor } from "./groups.js";
-import { clean, docsLink, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
+import { errorText, clean, docsLink, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
 
 // Source B: a tool marketplace with a plain REST API. Its public catalog lists every endpoint with a
 // price; a run relays the provider's own body, query and path parameters, reports what it cost in
@@ -85,7 +85,7 @@ export const sourceB: Upstream = {
     if (res.status === 202) return { status: 202, text, json: clean({ runId: j?.runId, status: j?.status }), costMicro, pending: true };
     // The provider's own answer, passed through.
     if (provStatus && (provStatus === 429 || provStatus >= 500)) return { status: provStatus, text, costMicro, unavailable: true };
-    if (!res.ok) return { status: res.status, text: scrub(String(j?.message || text)), costMicro, refusal: res.status < 500 ? scrub(String(j?.message || `The tool refused the request (HTTP ${res.status}).`)).slice(0, 500) : undefined };
+    if (!res.ok) return { status: res.status, text: scrub(String(j?.message || text)), costMicro, refusal: res.status < 500 ? scrub(errorText(j) || `The tool refused the request (HTTP ${res.status}).`).slice(0, 500) : undefined };
     const output = j?.output ?? j;
     return { status: provStatus || 200, text: typeof output === "string" ? output : JSON.stringify(output), json: output, costMicro };
   },

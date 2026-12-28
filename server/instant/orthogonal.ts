@@ -1,5 +1,5 @@
 import { groupFor } from "./groups.js";
-import { docsLink, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
+import { errorText, docsLink, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
 
 // Source C: a unified API whose public catalog lists each provider's native endpoints (method, path,
 // parameters) with a USD price per call; a run sends the provider's path, query and body, and the
@@ -73,7 +73,7 @@ export const sourceC: Upstream = {
     if (j?.success === true) return { status: 200, text: JSON.stringify(j.data ?? null), json: j.data ?? null, costMicro };
     if (/INSUFFICIENT_CREDITS|UNAUTHORIZED/.test(code) || res.status === 401 || res.status === 402) return { status: res.status, text, costMicro, unavailable: true, accountProblem: `${res.status} ${code}` };
     if (/RATE_LIMITED|UPSTREAM_ERROR|IN_PROGRESS/.test(code) || res.status === 429 || res.status >= 500) return { status: res.status, text, costMicro, unavailable: true };
-    return { status: res.status || 400, text, costMicro, refusal: scrub(String(j?.error || `The tool refused the request (HTTP ${res.status}).`)).slice(0, 500) };
+    return { status: res.status || 400, text, costMicro, refusal: scrub(errorText(j?.error, j) || `The tool refused the request (HTTP ${res.status}).`).slice(0, 500) };
   },
   async balance() {
     const r = await send(`${api()}/v1/credits/balance`, { headers: { Authorization: `Bearer ${token()}`, Accept: "application/json" }, timeoutMs: 15_000 });

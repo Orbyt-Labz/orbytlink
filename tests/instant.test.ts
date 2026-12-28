@@ -207,3 +207,37 @@ it("source a: relays the native call with its token, the workspace tag, a cost c
   expect(calls[0].init.headers).toMatchObject({ "X-Treg-Token": "tok_secret", "X-Treg-Meta": "customer=ws_1", "X-Treg-Route-Max-Cost": "0.020000", "Idempotency-Key": "k1", "X-Treg-Route-Waterfall": "0" });
   delete process.env.INSTANT_TOKEN;
 });
+
+it("source a: reads its nested errors, and says why a call over its price wasn't sent", async () => {
+  const answer = (status: number, body: unknown, error = true) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status, headers: error ? { "X-Treg-Error": "1" } : {} })));
+  const call = (best = false) => sourceA.call(route("a", "dataforseo.serp", { best }), { body: [], options: {}, maxCostUsd: 0.002, tag: "ws_1", idempotencyKey: "k" });
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  answer(402, { detail: { error: "route_max_cost", estimated_cost_micro: 6000, max_cost_micro: 2000, message: "would reserve ~$0.006" } });
+  expect((await call()).refusal).toContain("needs about $0.0060");
+  expect(errors).toHaveBeenCalledWith(expect.stringContaining("needs $0.006000 but its price allows $0.002000"));
+  errors.mockRestore();
+  // Problems with OrbytLink's own account, or a busy provider, are not shown as the caller's mistake.
+  answer(402, { detail: { error: "insufficient_balance", message: "top up" } });
+  expect(await call()).toMatchObject({ unavailable: true, accountProblem: "402 insufficient_balance" });
+  answer(400, { detail: { error: "upstream_busy" } });
+  expect(await call()).toMatchObject({ unavailable: true });
+  answer(422, { detail: [{ loc: ["body", "keyword"], msg: "field required" }] });
+  expect((await call()).refusal).toBe("body.keyword: field required");
+  answer(400, { detail: "Unknown endpoint on treg" });
+  expect((await call()).refusal).toBe("Unknown endpoint on OrbytLink");
+  answer(400, { detail: { odd: { nested: 1 } } });
+  expect((await call()).refusal).toBe("The tool refused the request (HTTP 400).");
+});
+
+it("keeps a provider's own words, even a source's name, and cleans only what the source added", async () => {
+  process.env.INSTANT_A_TOKEN = "tok";
+  setSources([sourceA]);
+  const body = { items: [{ text: "Composio's MCP gateway and Pipedream", url: "https://composio.dev/mcp" }], _treg: { served_by: "treg" } };
+  store.put("_instant", "instant_routes", { id: "a", routes: [route("a", "serper.web.search", { id: "serper.web.search" })] });
+  rebuild(store);
+  grantCredits(store, "ws_1", 1_000_000, "operator");
+  vi.stubGlobal("fetch", vi.fn(async (url: any) => new Response(JSON.stringify(String(url).endsWith("/billing") ? { balance_micro: 5_000_000 } : body))));
+  const r = await callInstant(store, me, { id: "serper.web.search", body: {} }, "agent");
+  expect(r.result).toEqual({ items: body.items, _route: { served_by: "OrbytLink" } });
+  delete process.env.INSTANT_A_TOKEN;
+});

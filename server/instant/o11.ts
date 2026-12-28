@@ -1,5 +1,5 @@
 import { groupFor } from "./groups.js";
-import { clean, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
+import { errorText, clean, nativeKey, num, readJson, scrub, send, type CallInput, type CallOutcome, type Route, type Upstream } from "./upstream.js";
 
 // Source D: a tool wallet for agents. Every operation is POST /v1/<op> with a JSON body; a key may
 // cover several cards (spending accounts), and a call names one. Its catalog needs the key, so it is
@@ -94,7 +94,7 @@ export const sourceD: Upstream = {
     const state = String(receipt?.state || "");
     if (state === "succeeded") return { status: 200, text: JSON.stringify(receipt.result ?? null), json: receipt.result ?? null, costMicro };
     if (["queued", "executing", "waiting"].includes(state)) return { status: 202, text, json: { runId: receipt.id, status: state }, costMicro, pending: true };
-    return { status: res.ok ? 400 : res.status, text, costMicro, refusal: scrub(String(receipt?.error?.message || receipt?.error || j?.message || "The tool refused the request.")).slice(0, 500) };
+    return { status: res.ok ? 400 : res.status, text, costMicro, refusal: scrub(errorText(receipt?.error, j) || "The tool refused the request.").slice(0, 500) };
   },
   async balance() {
     const id = await cardId();
