@@ -1,14 +1,19 @@
 import { createApp } from "./app.js";
 import { adapters } from "./adapters.js";
-import { startScheduler } from "./workflows.js";
+import { bindWorkflowEngine, startScheduler } from "./workflows.js";
+import { durableConfigured, keepStartingDurable, stopDurable } from "./durable.js";
 import { startInstantSync } from "./instant.js";
 import { startCodeAppScheduler } from "./codeapps/jobs.js";
 import { startOutreachEngine } from "./outreach/engine.js";
 import { startSeoEngine } from "./seo/engine.js";
 import { createServer as createHttpServer } from "node:http";
 const { app, store } = createApp();
+// Workflow runs are durable (DBOS on Postgres) when DBOS_SYSTEM_DATABASE_URL is set: bound to the
+// store first, because DBOS carries on interrupted runs as soon as it starts.
+bindWorkflowEngine(store, adapters);
+const stopStarting = durableConfigured() ? keepStartingDurable(() => console.log("Durable workflows on (DBOS)")) : undefined;
 // Scheduled workflows: checked every 20 seconds, each due minute runs once.
-startScheduler(store, adapters);
+const scheduler = startScheduler(store, adapters);
 // The instant-tools catalog: copied from upstream once a day.
 startInstantSync(store);
 // Apps' background jobs and schedules (codeapps/jobs.ts): checked every 5 seconds.
@@ -53,9 +58,15 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
     stopping = true;
     console.log(`OrbytLink stopping (${signal})…`);
     setTimeout(() => process.exit(1), 130_000).unref();
+    // Durable runs finish the call they are on, stop there, and carry on after the restart.
+    clearInterval(scheduler);
+    stopStarting?.();
+    const drained = stopDurable().catch((e) => console.error("Stopping durable workflows", e));
     http.close(() => {
-      store.db.close();
-      process.exit(0);
+      void drained.finally(() => {
+        store.db.close();
+        process.exit(0);
+      });
     });
     http.closeIdleConnections();
   });

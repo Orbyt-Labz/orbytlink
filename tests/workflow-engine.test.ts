@@ -215,3 +215,24 @@ it("runs a schedule once in its minute, in its own time zone, as the person who 
   expect(await runDueWorkflows(store, services, new Date("2026-11-07T04:00:00Z"))).toBe(0);
   scheduleClock.now = () => Date.now();
 });
+
+it("stops a step whose value is missing before it calls anything, unless the value is marked optional", async () => {
+  await addApp("CRM", ["list_leads", "notify"]);
+  const sent = () => vi.mocked(services.call).mock.calls.filter((c) => c[1] === "notify").map((c) => c[2]);
+  const attempt = async (name: string, step: Record<string, unknown>) => {
+    const wf = (await save({ name, steps: [{ id: "leads", tool: "crm__list_leads" }, { id: "off", tool: "crm__list_leads", when: { value: "" } }, { id: "say", tool: "crm__notify", ...step }] })).data;
+    return run(wf.id);
+  };
+  const gone = await attempt("Gone", { args: { to: "ada", body: "Hi {{steps.leads.json.nope}}" } });
+  expect(gone.status).toBe("failed");
+  expect(gone.error).toContain('the result of step "leads" has no "nope"');
+  expect(gone.error).toContain("{{steps.leads.json.nope?}}");
+  // The second item has the gap; the first isn't sent either.
+  expect((await attempt("Half", { forEach: '[{"name":"Ada","phone":"1"},{"name":"Linus"}]', args: { to: "{{item.phone}}" } })).error).toContain('this item has no "phone"');
+  expect(sent()).toEqual([]);
+
+  expect((await attempt("Optional", { args: { to: "ada", body: "Hi {{steps.leads.json.nope?}}" } })).status).toBe("succeeded");
+  // A step that was skipped leaves its values blank, as before.
+  expect((await attempt("Skipped", { args: { to: "ada", body: "{{steps.off.json.leads}}" } })).status).toBe("succeeded");
+  expect(sent()).toEqual([{ to: "ada", body: "Hi " }, { to: "ada" }]);
+});

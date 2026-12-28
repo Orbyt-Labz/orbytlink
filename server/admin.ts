@@ -7,6 +7,7 @@ import { report } from "./ledger.js";
 import { plan, refreshBalances, setSource, sources } from "./routing.js";
 import { syncGoogleLive, syncVercelLive } from "./provider-sync.js";
 import { clearQuote, instantMarkup, priceList, rebuild, setQuote, walletReport } from "./instant.js";
+import { decideListing, listingRequests } from "./workflow-sharing.js";
 
 // ── The admin portal (app.orbytlink.com/admin) ───────────────────────────────
 //
@@ -499,5 +500,17 @@ export function configureAdmin(app: Express, store: Store) {
   r.get("/audit", (_req, res) => res.json({ entries: store.db.prepare("SELECT * FROM admin_audit ORDER BY id DESC LIMIT 300").all() }));
   r.get("/operators", (_req, res) => res.json({ operators: listOperators(store) }));
 
+  // Workflow gallery: org admins ask to list a workflow for everyone; an operator approves it.
+  r.get("/workflow-listings", (_req, res) => res.json({ listings: listingRequests(store) }));
+  r.post("/workflow-listings/:w/:id", (req, res) => {
+    try {
+      const approve = req.body?.approve === true;
+      const note = String(req.body?.note || "").slice(0, 300);
+      res.json(decideListing(store, operator(res), String(req.params.w), String(req.params.id), approve, note));
+      audit(store, operator(res), approve ? "workflow.listing-approved" : "workflow.listing-declined", String(req.params.w), { id: String(req.params.id), note });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
   app.use("/api/admin", r);
 }

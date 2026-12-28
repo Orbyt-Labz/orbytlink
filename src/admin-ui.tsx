@@ -2,7 +2,7 @@
 // costs and margins, workspace credit, and a log of every change. Loaded only for operators; the
 // server answers 404 to anyone else, so this file holds no secrets and no authority of its own.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Building, ChartLine, ChevronDown, Download, LoaderCircle, Menu, PanelLeft, RefreshCw, ScrollText, Server, Tag, Upload, X, Activity } from "./icons";
+import { ArrowLeft, Building, ChartLine, ChevronDown, Download, LoaderCircle, Menu, PanelLeft, RefreshCw, ScrollText, Server, Tag, Upload, X, Activity, Workflow } from "./icons";
 import { api, Empty, Modal, OrbitLogo, Toolbar } from "./main";
 
 type Data = Record<string, any>;
@@ -12,6 +12,7 @@ const SECTIONS = [
   ["Providers", Server, "Balances at each provider, model lists, and how calls are routed."],
   ["Workspaces", Building, "Credit and spend for every workspace."],
   ["Calls", Activity, "Every paid call: what ran, through which provider, what it cost and earned."],
+  ["Gallery", Workflow, "Workflows organizations asked to list for everyone. Check the steps before approving."],
   ["Change log", ScrollText, "Every change made in this portal."],
 ] as const;
 type Section = (typeof SECTIONS)[number][0];
@@ -136,6 +137,7 @@ export function AdminApp({ state: s }: { state: Data }) {
           {section === "Providers" && <ProvidersPage subtitle={subtitle} notify={setToast} />}
           {section === "Workspaces" && <WorkspacesPage subtitle={subtitle} notify={setToast} />}
           {section === "Calls" && <CallsPage subtitle={subtitle} />}
+          {section === "Gallery" && <GalleryPage subtitle={subtitle} notify={setToast} />}
           {section === "Change log" && <LogPage subtitle={subtitle} />}
         </main>
       </div>
@@ -814,6 +816,55 @@ function CallsPage({ subtitle }: { subtitle: string }) {
             </table>
           </div>
         ) : <Empty icon={Activity} title="No calls match">Paid calls appear here as they happen.</Empty>}
+      </section>
+    </>
+  );
+}
+// Gallery listings: an org admin asks, an operator reads the steps and approves or declines.
+function GalleryPage({ subtitle, notify }: { subtitle: string; notify: (m: string) => void }) {
+  const { data, error, reload } = useLoad<Data>("/admin/workflow-listings");
+  const [busy, setBusy] = useState("");
+  const decide = async (l: Data, approve: boolean) => {
+    const note = approve ? "" : prompt("Why not? The admin who asked sees this.") ?? null;
+    if (note === null) return;
+    setBusy(l.id);
+    try {
+      await api(`/admin/workflow-listings/${encodeURIComponent(l.workspace)}/${encodeURIComponent(l.id)}`, { approve, note });
+      notify(approve ? `${l.name} is in the gallery` : `${l.name} declined`);
+      reload();
+    } catch (e) {
+      notify((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <>
+      <Heading title="Gallery" subtitle={subtitle} />
+      <ErrorRow message={error} />
+      <section className="panel">
+        {!data ? <Loading /> : data.listings.length ? (
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Workflow</th><th>Steps</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                {data.listings.map((l: Data) => (
+                  <tr key={`${l.workspace}:${l.id}`}>
+                    <td><strong>{l.name}</strong><small>{l.from} · asked by {l.requestedBy}</small>{l.description && <small>{l.description}</small>}</td>
+                    <td className="admin-detail">{l.steps.map((st: Data) => <div key={st.id}><code>{st.id}</code> <small>{st.tool}</small></div>)}</td>
+                    <td>{l.status === "listed" ? "Listed" : "Waiting"}</td>
+                    <td>
+                      <div className="row-actions">
+                        {l.status !== "listed" && <button className="secondary compact" disabled={busy === l.id} onClick={() => void decide(l, true)}>Approve</button>}
+                        <button className="text-button" disabled={busy === l.id} onClick={() => void decide(l, false)}>{l.status === "listed" ? "Remove" : "Decline"}</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <Empty icon={Workflow} title="No requests">Workflows that organizations ask to list for everyone appear here.</Empty>}
       </section>
     </>
   );

@@ -185,7 +185,7 @@ export function StepOptions({ step, onChange, writes = false }: { step: Data; on
           </select>
         </label>
       )}
-      {step.tool !== "judge" && <label className="wf-arg"><span>For each</span><input value={step.forEach || ""} onChange={(e) => set({ forEach: e.target.value || undefined })} placeholder="{{steps.find.json.items}} — then use {{item}} in arguments" /></label>}
+      {step.tool !== "judge" && <label className="wf-arg"><span>For each</span><input value={step.forEach || ""} onChange={(e) => set({ forEach: e.target.value || undefined })} placeholder="{{steps.find.json.items}} — then use {{item}} in arguments, {{item.phone?}} if it may be missing" /></label>}
       <div className="wf-arg">
         <span>Run only when</span>
         <div className="wf-when">

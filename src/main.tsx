@@ -28,6 +28,7 @@ import {
   LayoutGrid,
   Link2,
   LoaderCircle,
+  Clock3,
   LockKeyhole,
   Menu,
   Moon,
@@ -55,6 +56,7 @@ import { agents } from "./agents";
 import { bindTemplate, missingApps, templateLogos, workflowTemplates, type WorkflowTemplate } from "./workflow-templates";
 import { FlowDiagram, type Describe, type StepNote } from "./workflow-flow";
 import { argSource, describeSchedule, ResultView, RunFields, StepOptions, stepChanges, WorkflowSettings } from "./workflow-ui";
+import { AddedWorkflows, AddFromLink, InstallSettings, SharedWithYou, ShareWorkflow } from "./workflow-sharing-ui";
 import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
@@ -147,7 +149,7 @@ const when = (s?: string | number) =>
 function Status({ value }: { value: string }) {
   return (
     <span
-      className={`status ${["Connected", "Verified", "succeeded", "approved", "Enabled"].includes(value) ? "good" : ["Error", "failed", "rejected", "Failing"].includes(value) ? "bad" : ["waiting-for-approval", "pending", "Authorization needed", "Draft"].includes(value) ? "pending" : ""}`}
+      className={`status ${["Connected", "Verified", "succeeded", "approved", "Enabled"].includes(value) ? "good" : ["Error", "failed", "rejected", "Failing"].includes(value) ? "bad" : ["waiting-for-approval", "pending", "Authorization needed", "Draft", "queued", "running", "waiting"].includes(value) ? "pending" : ""}`}
     >
       <i />
       {value.replaceAll("-", " ")}
@@ -393,6 +395,31 @@ export function App() {
   }, []);
   // An invite link is kept across sign-in (and Google's redirect) until the person answers it.
   const joinChecked = useRef(false);
+  // A shared workflow's link (/w/<token>): kept across sign-in, then offered to add.
+  const linkChecked = useRef(false);
+  useEffect(() => {
+    const m = location.pathname.match(/^\/w\/([A-Za-z0-9_-]{8,40})$/);
+    if (!m) return;
+    try {
+      sessionStorage.setItem("orbytlink:workflow-link", m[1]);
+    } catch {
+      // Without storage the link still works if the person is already signed in.
+    }
+    history.replaceState(null, "", "/#workflows");
+    setPage("workflows");
+  }, []);
+  useEffect(() => {
+    if (!state || linkChecked.current) return;
+    linkChecked.current = true;
+    let token: string | null = null;
+    try {
+      token = sessionStorage.getItem("orbytlink:workflow-link");
+      sessionStorage.removeItem("orbytlink:workflow-link");
+    } catch {
+      token = location.pathname.match(/^\/w\/([A-Za-z0-9_-]{8,40})$/)?.[1] ?? null;
+    }
+    if (token) setDialog({ type: "add-link", data: { id: token, token } });
+  }, [state]);
   useEffect(() => {
     const m = location.hash.match(/^#invite=(oi_[A-Za-z0-9_-]+)$/);
     if (!m) return;
@@ -870,6 +897,10 @@ export function App() {
               onRunDetail={(r: Data) => setDialog({ type: "run-detail", data: r })}
               onToggle={(wf: Data) => act(() => api(`/workflows/${wf.id}`, { ...cleanWorkflow(wf), enabled: !wf.enabled }, "PUT"), wf.enabled ? "Workflow disabled" : "Workflow enabled", false)}
               onDelete={(wf: Data) => setDialog({ type: "delete-workflow", data: wf })}
+              onShare={(wf: Data) => setDialog({ type: "share-workflow", data: wf })}
+              onRunInstall={(i: Data) => setDialog({ type: "run-install", data: i })}
+              onInstallSettings={(i: Data) => setDialog({ type: "install-settings", data: i })}
+              onRemoveInstall={(i: Data) => setDialog({ type: "remove-install", data: i })}
               onChanged={() => void refresh()}
               notify={setToast}
             />
@@ -987,11 +1018,16 @@ export function App() {
             run: `Run · ${dialog.data?.name}`,
             "run-detail": `Run · ${dialog.data?.workflow}`,
             "delete-workflow": "Delete workflow",
+            "share-workflow": `Share · ${dialog.data?.name}`,
+            "add-link": "Add a shared workflow",
+            "run-install": `Run · ${dialog.data?.name}`,
+            "install-settings": `Settings · ${dialog.data?.name}`,
+            "remove-install": "Remove workflow",
             "new-doc": "New doc",
           } as Data)[dialog.type]}
           subtitle={dialog.type === "tools" ? "Choose which tools Claude can see and call." : dialog.type === "skill" ? dialog.data?.description : dialog.type === "new-doc" ? "Start blank or from a template. Each template puts the bottom line first and leaves room for owners and dates." : undefined}
           onClose={close}
-          wide={["tools", "skill", "workflow", "run", "run-detail", "api-detail", "model", "skill-editor", "new-doc"].includes(dialog.type)}
+          wide={["tools", "skill", "workflow", "run", "run-detail", "api-detail", "model", "skill-editor", "new-doc", "run-install"].includes(dialog.type)}
         >
           {error && <div className="error modal-error" role="alert">{error}</div>}
           {dialog.type === "new-doc" && <NewDocForm call={api} onCreated={(d) => openDoc(d.id, true)} />}
@@ -1349,6 +1385,39 @@ export function App() {
             />
           )}
           {dialog.type === "run" && <RunWorkflow workflow={dialog.data!} onDone={() => void refresh()} />}
+          {dialog.type === "run-install" && (
+            <RunWorkflow
+              workflow={{ ...dialog.data!.card, id: dialog.data!.id, enabled: true }}
+              runPath={`/workflow-installs/${dialog.data!.id}/run`}
+              initial={dialog.data!.defaults}
+              onDone={() => void refresh()}
+            />
+          )}
+          {dialog.type === "share-workflow" && <ShareWorkflow workflow={dialog.data!} notify={setToast} onChanged={() => void refresh()} onClose={close} />}
+          {dialog.type === "add-link" && (
+            <AddFromLink
+              token={dialog.data!.token}
+              workspaceName={s.identity.workspaceName}
+              onAdded={async (install: Data) => {
+                const next = await api("/state").catch(() => null);
+                void refresh();
+                const row = (next?.workflowInstalls || []).find((r: Data) => r.id === install.id);
+                setToast("Added. It runs with this workspace's apps.");
+                setPage("workflows");
+                setDialog(row?.card ? { type: "run-install", data: row } : null);
+              }}
+            />
+          )}
+          {dialog.type === "install-settings" && <InstallSettings install={dialog.data!} canConfigure={canConfigure} onSaved={() => { setToast("Settings saved"); close(); void refresh(); }} />}
+          {dialog.type === "remove-install" && (
+            <div className="form-body">
+              <p>Remove <strong>{dialog.data!.name}</strong> from this workspace? Agents lose its tool and its schedule stops. You can add it again while it is still shared with you.</p>
+              <div className="form-footer">
+                <button className="secondary" onClick={close}>Keep it</button>
+                <button className="danger" disabled={busy} onClick={() => act(() => api(`/workflow-installs/${dialog.data!.id}`, {}, "DELETE"), "Workflow removed")}>Remove</button>
+              </div>
+            </div>
+          )}
           {dialog.type === "run-detail" && (
             <RunDetail
               run={dialog.data!}
@@ -3463,7 +3532,7 @@ function AppMarks({ tools, steps }: { tools: ToolInfo[]; steps: Data[] }) {
     </span>
   );
 }
-function WorkflowsPage({ state: s, busy, canConfigure, onEdit, onReviewFix, onTemplate, onRun, onRunDetail, onToggle, onDelete, onChanged, notify }: any) {
+function WorkflowsPage({ state: s, busy, canConfigure, onEdit, onReviewFix, onTemplate, onRun, onRunDetail, onToggle, onDelete, onShare, onRunInstall, onInstallSettings, onRemoveInstall, onChanged, notify }: any) {
   const tools = toolIndex(s);
   const me = s.identity.user;
   const mine = (wf: Data) => canConfigure || (wf.visibility === "private" && wf.createdBy === me);
@@ -3514,6 +3583,7 @@ function WorkflowsPage({ state: s, busy, canConfigure, onEdit, onReviewFix, onTe
                         <strong>{wf.name}</strong>
                         {wf.source === "agent" && <span className="tag">by agent</span>}
                         {wf.visibility === "private" && <span className="tag">{wf.createdBy === me ? "Only you" : `Private · ${wf.createdBy}`}</span>}
+                        {(wf.sharedWith?.length > 0 || wf.link?.on || wf.listing === "listed") && <span className="tag">{wf.listing === "listed" ? "In the gallery" : wf.link?.on ? "Shared by link" : `Shared with ${wf.sharedWith.length}`}</span>}
                       </div>
                       <small>{[wf.description || `${wf.steps.length} ${wf.steps.length === 1 ? "step" : "steps"}`, describeSchedule(wf.schedule)].filter(Boolean).join(" · ")}</small>
                     </td>
@@ -3532,6 +3602,7 @@ function WorkflowsPage({ state: s, busy, canConfigure, onEdit, onReviewFix, onTe
                         {mine(wf) && wf.proposal && <button className="text-button" onClick={() => onReviewFix(wf)}>Review fix</button>}
                         {mine(wf) && <button className="text-button" onClick={() => onEdit(wf)}>{wf.source === "agent" && !wf.enabled ? "Review" : "Edit"}</button>}
                         {mine(wf) && <button className="text-button" disabled={busy} onClick={() => onToggle(wf)}>{wf.enabled ? "Disable" : "Enable"}</button>}
+                        {mine(wf) && wf.enabled && <button className="icon-button" aria-label={`Share ${wf.name}`} title="Share" onClick={() => onShare(wf)}><Users size={15} /></button>}
                         <a className="icon-button" href={`/api/workflows/${wf.id}/markdown`} aria-label={`Download ${wf.name} as a file`} title="Download workflow_<name>.md"><Download size={15} /></a>
                         {mine(wf) && <button className="icon-button" aria-label={`Delete ${wf.name}`} onClick={() => onDelete(wf)}><Trash2 size={15} /></button>}
                       </div>
@@ -3545,6 +3616,8 @@ function WorkflowsPage({ state: s, busy, canConfigure, onEdit, onReviewFix, onTe
           <Empty icon={Workflow} title="No workflows yet">Start from a template below, build one step by step, or ask your agent to draft one.</Empty>
         )}
       </section>
+      <AddedWorkflows installs={s.workflowInstalls || []} busy={busy} onRun={onRunInstall} onSettings={onInstallSettings} onRemove={onRemoveInstall} />
+      <SharedWithYou version={(s.workflowInstalls || []).length} onAdded={onChanged} notify={notify} />
       <section className="catalog-segment" aria-label="Templates">
         <h2>Start from a template</h2>
         <div className="tpl-grid">
@@ -3829,6 +3902,7 @@ function RunDetail({ run, workflow, describe, me, canConfigure, onDone }: { run:
   });
   const shape = workflow || { inputs: [], steps: (shown.steps || []).map((st: Data) => ({ id: st.id, tool: st.tool })) };
   const canResume = shown.status === "interrupted" && shown.resumable && shown.user === me;
+  const canCancel = ["queued", "running", "waiting"].includes(shown.status) && (shown.user === me || canConfigure);
   const manage = !!workflow && (canConfigure || (workflow.visibility === "private" && workflow.createdBy === me));
   const forget = async () => {
     await api(`/workflows/${workflow!.id}/state`, {}, "DELETE");
@@ -3844,6 +3918,25 @@ function RunDetail({ run, workflow, describe, me, canConfigure, onDone }: { run:
   return (
     <div className="form-body">
       <div className="wf-section-head"><Status value={shown.status} /><small>{({ agent: "Agent", schedule: "Schedule", workflow: "Workflow" } as Data)[shown.trigger] || "Console"} · {shown.user} · {when(shown.createdAt)}{shown.saved ? ` · ${shown.saved.calls} calls, ≈${compact(shown.saved.tokens)} tokens kept out of agent context` : ""}</small></div>
+      {canCancel && (
+        <div className="info-row">
+          <Clock3 size={17} />
+          <p>{shown.status === "waiting" ? "Waiting for a decision (up to a day)." : shown.status === "queued" ? "Waiting for a free slot. Each workspace runs a few workflows at a time." : "Running."}{shown.durable ? " It carries on by itself, even across restarts." : ""}</p>
+          <button className="text-button" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try {
+              await api(`/workflows/runs/${shown.id}/cancel`, {});
+              setShown({ ...shown, status: "cancelled" });
+              onDone();
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}>Stop this run</button>
+        </div>
+      )}
+      {shown.status === "failed" && shown.error && !(shown.steps || []).some((st: Data) => st.error) && <div className="info-row"><X size={17} /><p>{shown.error}</p></div>}
       {shown.status === "interrupted" && <div className="info-row"><LockKeyhole size={17} /><p>{canResume ? "The server restarted during this run. Continue picks it up from the step it had reached; the step that was running starts again, so check it didn’t already take effect." : "The server restarted during this run, and there is nothing to continue from. Start the workflow again."}</p></div>}
       <FlowDiagram workflow={shape} describe={describe} notes={notes} memory={memory || undefined} />
       {logs && !logs.length && shown.steps?.length > 0 && <p className="muted">No step data was kept for this run: the workflow keeps none, or this run is older than its latest ten.</p>}
@@ -3869,8 +3962,8 @@ function RunDetail({ run, workflow, describe, me, canConfigure, onDone }: { run:
     </div>
   );
 }
-function RunWorkflow({ workflow, onDone }: { workflow: Data; onDone: () => void }) {
-  const [values, setValues] = useState<Record<string, string>>({});
+function RunWorkflow({ workflow, onDone, runPath, initial }: { workflow: Data; onDone: () => void; runPath?: string; initial?: Record<string, string> }) {
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...(initial || {}) }));
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<Data | null>(null);
   const [kept, setKept] = useState<Data | null>(null);
@@ -3878,7 +3971,7 @@ function RunWorkflow({ workflow, onDone }: { workflow: Data; onDone: () => void 
   const [answer, setAnswer] = useState("");
   // The latest kept result (for example from a scheduled run), loaded only when asked to keep one.
   useEffect(() => {
-    if (!workflow.keepLastResult) return;
+    if (!workflow.keepLastResult || runPath) return;
     let live = true;
     api(`/workflows/${workflow.id}/result`).then((r) => live && setKept(r), () => undefined);
     return () => {
@@ -3895,7 +3988,7 @@ function RunWorkflow({ workflow, onDone }: { workflow: Data; onDone: () => void 
         setError("");
         setResult(null);
         try {
-          setResult(await api(`/workflows/${workflow.id}/run`, { inputs: values }));
+          setResult(await api(runPath || `/workflows/${workflow.id}/run`, { inputs: values }));
           onDone();
         } catch (err) {
           setError((err as Error).message);
@@ -3923,6 +4016,30 @@ function RunWorkflow({ workflow, onDone }: { workflow: Data; onDone: () => void 
           </ol>
         </div>
       )}
+      {result?.status === "running" && (
+        <div className="info-row">
+          <LoaderCircle size={17} className="spin" />
+          <p>Still running. It carries on by itself, even if you close this or the server restarts, and appears under Recent runs when it finishes.</p>
+          <button type="button" className="secondary compact" disabled={running} onClick={async () => {
+            try {
+              const next = await api(`/workflows/runs/${result.runId}`);
+              if (next.status !== "running" && next.status !== "queued") setResult({ ...result, ...next });
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}>Check now</button>
+          <button type="button" className="text-button" onClick={async () => {
+            try {
+              await api(`/workflows/runs/${result.runId}/cancel`, {});
+              setResult({ ...result, status: "cancelled" });
+              onDone();
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}>Stop it</button>
+        </div>
+      )}
+      {result?.status === "cancelled" && <div className="info-row"><X size={17} /><p>Stopped. Steps that had already run stay done.</p></div>}
       {result?.status === "waiting" && (
         <div className="wf-section wf-decision">
           <div className="wf-section-head"><h3>Your decision</h3><small>The workflow paused here and goes on with your answer.</small></div>

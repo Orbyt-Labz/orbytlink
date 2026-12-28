@@ -9,7 +9,9 @@ by `git pull` from GitHub.
 1. On the VPS, in the checkout: `cp .env.production.example .env` and fill it in.
    Generate `SECRET_KEY` once and save it in a password manager. Without it, stored
    credentials (and every backup) are unreadable. Set `APPS_RUNNER_SECRET` (`openssl rand -hex 32`),
-   which the gateway and the apps runner share; without it the stack won't start.
+   which the gateway and the apps runner share; without it the stack won't start. Set
+   `POSTGRES_PASSWORD` (`openssl rand -hex 24`) and `DBOS_SYSTEM_DATABASE_URL` with the same
+   password, for durable workflow runs.
 2. `docker compose -f deploy-compose.yml up -d --build`
 3. Check `curl -s 127.0.0.1:3080/api/health` and sign in at https://app.orbytlink.com.
 
@@ -55,3 +57,4 @@ and failed workflow steps are logged; request bodies and credentials never are.
 | `OUTBOUND_HOSTS` | Hosts the gateway may call. `*` allows any public HTTPS host; private ranges are always blocked. |
 | `TOOL_TIMEOUT_MS` | Longest single upstream tool call (default 120000). |
 | `APPS_RUNNER_SECRET` | Shared by the gateway and the apps runner; every call between them carries it. |
+| `DBOS_SYSTEM_DATABASE_URL` | Postgres for durable workflow runs. Runs carry on across crashes and deploys and are queued per workspace. Without it, runs happen in-process as before. Postgres holds only run progress; losing it loses runs in flight, not data. |

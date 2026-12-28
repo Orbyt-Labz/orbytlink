@@ -1077,8 +1077,11 @@ a.primary, a.icon-button { display: inline-flex; align-items: center; justify-co
 .doc-body blockquote { border-left: 2px solid var(--input); padding-left: 16px; color: var(--muted-foreground); }
 .doc-body hr { border: 0; border-top: 1px solid var(--border); margin: 32px 0; }
 .doc-body .table { border: 1px solid var(--input); border-radius: 8px; overflow-x: auto; }
-.doc-body th { height: 48px; padding: 0 16px; color: var(--muted-foreground); font-weight: 500; border-bottom: 1px solid var(--border); }
-.doc-body td { font-size: 14px; }
+/* Doc tables read like plain HTML tables: a grid of cells, a clear header row, text aligned to the top. */
+.doc-body th, .doc-body td { height: auto; padding: 10px 14px; font-size: 14px; line-height: 1.5; vertical-align: top; white-space: normal; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+.doc-body th:last-child, .doc-body td:last-child { border-right: 0; }
+.doc-body th { color: var(--foreground); font-weight: 600; background: var(--secondary); }
+.doc-body tbody tr:hover { background: transparent; }
 .doc-body tr:last-child td { border-bottom: 0; }
 .doc-body .callout { border: 1px solid var(--input); border-radius: 8px; padding: 12px 16px; background: var(--secondary); }
 .doc-body .callout > :last-child { margin-bottom: 0; }
@@ -1539,3 +1542,27 @@ p.comment-quote { border-left-color: var(--input); }
   .doc-body .details:not([open]) > :not(summary) { display: block; }
 }
 .doc-recover, .docs-notice { border: 1px solid var(--input); border-radius: 8px; font-size: 14px; color: var(--muted-foreground); }
+
+/* Sharing workflows (workflow-sharing-ui.tsx) */
+.wf-needs { display: flex; flex-wrap: wrap; gap: 4px; }
+.wf-need { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; line-height: 18px; color: var(--muted-foreground); }
+.wf-need.ok svg { color: var(--success, #22c55e); }
+.wf-need.missing { color: var(--foreground); border-color: var(--destructive, #ef4444); }
+.wf-need.missing svg { color: var(--destructive, #ef4444); }
+.wf-shared-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 16px; }
+.wf-shared-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.wf-shared-card p { margin: 0; font-size: 14px; color: var(--muted-foreground); }
+.wf-shared-top { display: flex; flex-direction: column; gap: 2px; }
+.wf-shared-top strong { font-size: 14px; }
+.wf-shared-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px; }
+.wf-share .share-add { display: flex; gap: 8px; }
+.wf-share .share-add input { flex: 1; }
+.wf-share .share-list { border: 1px solid var(--border); border-radius: 8px; }
+.wf-share .share-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; font-size: 14px; }
+.wf-share .share-row + .share-row { border-top: 1px solid var(--border); }
+.wf-share .share-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wf-share .share-link input { flex: 1; min-width: 200px; font-size: 12px; }
+.wf-share .share-gallery { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.form-body > .wf-section, .form-body > .info-row { margin-bottom: 20px; }
+.form-body > .wf-section { display: flex; flex-direction: column; gap: 8px; }
+.form-body > .wf-shared-top { margin-bottom: 8px; }

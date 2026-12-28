@@ -27,6 +27,11 @@ services:
       # The apps runner's databases, so the nightly backup copies them too (scripts/backup.mjs).
       - orbytlink-app-data:/app/app-data
     networks: [default, apps]
+    # Workflow runs are durable (DBOS): their progress is kept in the postgres service below. The
+    # gateway still starts if Postgres is late and keeps trying; until then runs go in-process.
+    depends_on:
+      postgres:
+        condition: service_started
     # Lets in-flight tool calls (up to two minutes) finish on deploy.
     stop_grace_period: 135s
     logging:
@@ -78,6 +83,33 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+  # Postgres for durable workflow runs (DBOS keeps each run's finished steps here, so a run picks up
+  # where it stopped after a crash or deploy). Only workflow-run state lives here; OrbytLink's own
+  # data stays in SQLite. Set POSTGRES_PASSWORD (openssl rand -hex 24) and
+  # DBOS_SYSTEM_DATABASE_URL=postgresql://orbytlink:<password>@postgres:5432/orbytlink_dbos in .env.
+  postgres:
+    image: postgres:17-alpine
+    container_name: OrbytLink-Postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orbytlink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: orbytlink_dbos
+    volumes:
+      - orbytlink-postgres:/var/lib/postgresql/data
+    expose: ["5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orbytlink -d orbytlink_dbos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 networks:
   apps:
     internal: true
@@ -85,3 +117,4 @@ volumes:
   orbytlink-data:
   orbytlink-backups:
   orbytlink-app-data:
+  orbytlink-postgres:

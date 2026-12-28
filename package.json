@@ -21,6 +21,7 @@
     "blog:publish": "node scripts/publish-blog.mjs"
   },
   "dependencies": {
+    "@dbos-inc/dbos-sdk": "5.9.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",

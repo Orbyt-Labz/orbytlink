@@ -177,7 +177,8 @@ test("turns a skill on, reads it, and sees workflow templates", async ({ page })
   await expect(page.getByRole("button", { name: "Use template: File an issue and announce it" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Use template: File an issue and announce it" }).getByText("Needs Linear and Slack")).toBeVisible();
   await page.getByRole("button", { name: "New workflow" }).click();
-  await expect(page.getByRole("dialog", { name: "New workflow" }).getByText("No tools are available yet")).toBeVisible();
+  // With no apps connected, OrbytLink's own tools are still there to build with.
+  await expect(page.getByRole("dialog", { name: "New workflow" }).locator('optgroup[label="OrbytLink"]').first()).toBeAttached();
 });
 test("adds an API with pasted docs and a key that is never shown again", async ({ page }) => {
   // Ready-made APIs live in the Catalog, next to the MCP servers.

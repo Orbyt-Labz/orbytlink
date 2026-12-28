@@ -70,6 +70,29 @@ Sign in to OrbytLink with this email address (${to}) to open it, or create a fre
   return { to, subject, text, html };
 }
 
+// A workflow shared with someone: they add it to a workspace and run it with their own apps.
+export function workflowShareMail({ to, sharer, name, description, link }: { to: string; sharer: string; name: string; description: string; link: string }): Mail {
+  const subject = `${sharer} shared the workflow “${name}” with you`;
+  const text = `${sharer} shared the workflow “${name}” with you on OrbytLink.${description ? `\n\n${description}` : ""}
+
+Add it to your workspace and run it with your own connected apps: ${link}
+
+Sign in to OrbytLink with this email address (${to}), or create a free account with it.`;
+  const html = `<!doctype html><html><body style="margin:0;padding:32px 16px;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0a0a0a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e5e5e5;border-radius:8px">
+<tr><td style="padding:32px">
+<p style="margin:0 0 16px;font-size:14px;font-weight:600">OrbytLink</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:24px"><strong>${escape(sharer)}</strong> shared the workflow <strong>${escape(name)}</strong> with you.</p>
+${description ? `<p style="margin:0 0 12px;font-size:14px;line-height:20px">${escape(description)}</p>` : ""}
+<p style="margin:0 0 24px;font-size:14px;line-height:20px;color:#737373">Add it to your workspace and run it with your own connected apps. Sign in with this email address, or create a free account with it.</p>
+<a href="${escape(link)}" style="display:inline-block;padding:10px 16px;background:#0a0a0a;color:#ffffff;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none">Open workflow</a>
+</td></tr></table>
+<p style="margin:16px 0 0;font-size:12px;color:#a3a3a3">${escape(to)}</p>
+</td></tr></table></body></html>`;
+  return { to, subject, text, html };
+}
+
 // A new comment, reply or mention on a doc the person follows.
 export function docCommentMail({ to, author, title, body, quote, link, mentioned }: { to: string; author: string; title: string; body: string; quote?: string; link: string; mentioned: boolean }): Mail {
   const subject = mentioned ? `${author} mentioned you in “${title}”` : `${author} commented on “${title}”`;

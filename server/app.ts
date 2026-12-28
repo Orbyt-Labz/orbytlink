@@ -15,7 +15,7 @@ import { configureOAuthCallback, configureOAuthRoutes, credentialFor, dropOAuth,
 import { adapters, type ServiceAdapters } from "./adapters.js";
 import { configureMcpOAuth, crossOriginAllowed, mcpCors, resourceMetadataUrl } from "./mcp-oauth.js";
 import { configureDemoNotes } from "./demo-notes.js";
-import { API_REQUEST_TOOL, enabledApis, gatewayServer, gatewayTools, visibleWorkflowTools } from "./gateway.js";
+import { API_REQUEST_TOOL, enabledApis, gatewayServer, gatewayTools, visibleWorkflowTools, workflowOwnTools } from "./gateway.js";
 import { configureOrgs, describe, syncOrgName } from "./orgs.js";
 import { addSkill, libraryEntry, removeSkill, skillCatalog, skillText } from "./skills.js";
 import { authoredDetail, createAuthored, deleteAuthored, initializeLibrary, libraryCount, librarySearch, updateAuthored, viewerFor, type Scope } from "./library.js";
@@ -32,7 +32,9 @@ import { BUNDLES, cashfreeConfigured, cashfreeMode, createOrder, currenciesFor, 
 import { alreadySaved, captureWorkflow, dismissSuggestion, keyFor, suggestionsFor } from "./capture.js";
 import { fromMarkdown, toMarkdown, workflowFileName } from "./workflow-md.js";
 import { clearCache, forgetState, forgetWorkflowData, listState, stepLogs } from "./workflow-data.js";
-import { continueRun, forgetResults, initializeWorkflows, lastResult, listedFor, manageable, resumeWorkflow, runWorkflow, saveWorkflow, unschedule, visibleTo } from "./workflows.js";
+import { cancelRun, continueRun, forgetResults, initializeWorkflows, lastResult, listedFor, manageable, resumeWorkflow, runStatus, runWorkflow, saveWorkflow, unschedule, visibleTo } from "./workflows.js";
+import { addInstall, gallery, installsFor, linkCard, openInstall, removeInstall, setSharing, sharedWithMe, sharingOf, updateInstall } from "./workflow-sharing.js";
+import { durableReady } from "./durable.js";
 import { apiCall, apiSchema, fetchDocs, fetchLogo, ingestDocs, publicApi } from "./apis.js";
 import { channelSummary } from "./social.js";
 import { configureFunctionRoutes } from "./functions.js";
@@ -304,10 +306,13 @@ export function createApp(
         tokens: emailAuth.listTokens(req),
         skills: skillCatalog(store, i.workspace, viewerFor(store, i)),
         workflows: listedFor(store, i),
+        // Shared workflows added to this workspace (they run with this workspace's apps).
+        workflowInstalls: installsFor(store, i),
         workflowRuns: store
           .list(i.workspace, "workflow_runs")
           .filter((r) => r.user === i.user || listedFor(store, i).some((wf) => wf.id === r.workflowId && visibleTo(wf, i)))
           .slice(0, 50),
+        workflowEngine: { durable: durableReady() },
         ai: aiSummary(store, i.workspace),
         browser: { ...browserSummary(store), configured: browserConfigured(store, i.workspace), devices: deviceSummary(store, i.workspace) },
         // Only the server's operators see the admin portal link.
@@ -324,7 +329,9 @@ export function createApp(
           { name: SCRAPE_TOOL, title: "Scrape web pages", app: "Scraper", args: ["url", "urls", "contacts", "mode", "select", "waitFor"] },
           ...(scraperConfigured() ? [{ name: MAPS_TOOL, title: "Search Google Maps", app: "Scraper", args: ["query", "location", "maxResults"] }] : []),
           ...(instantConfigured() ? [{ name: INSTANT_CALL, title: "Call an instant tool", app: "Instant", args: ["id", "query", "body", "maxCost"] }] : []),
-          ...visibleWorkflowTools(store, i).map((t) => ({ name: t.name, title: t.workflow.name, app: "Workflows", args: (t.workflow.inputs || []).map((x: { name: string }) => x.name) })),
+          ...visibleWorkflowTools(store, i).filter((t) => !t.install).map((t) => ({ name: t.name, title: t.workflow.name, app: "Workflows", args: (t.workflow.inputs || []).map((x: { name: string }) => x.name) })),
+          // OrbytLink's own tools (SEO, outreach, docs, apps …) are steps too.
+          ...workflowOwnTools(store, i).map((t) => ({ ...t, app: "OrbytLink" })),
         ],
         apis: store.list(i.workspace, "apis").map(publicApi),
         apiCalls: store.list(i.workspace, "api_calls").slice(0, 50),
@@ -550,6 +557,48 @@ export function createApp(
     const inputs = z.record(z.string(), z.string().max(4000)).default({}).parse(req.body?.inputs);
     res.json(await runWorkflow(store, services, i, wf, inputs, "console"));
   });
+  // ── Sharing (workflow-sharing.ts) ──────────────────────────────────────────
+  app.get("/api/workflows/:id/sharing", permit("call"), (req, res) => {
+    const i = identity(res),
+      wf = store.get(i.workspace, "workflows", String(req.params.id));
+    if (!manageable(wf, i)) throw Object.assign(new Error("Record not found"), { status: 404 });
+    res.json(sharingOf(store, i, wf));
+  });
+  app.put("/api/workflows/:id/sharing", permit("call"), async (req, res) => {
+    const i = identity(res),
+      wf = store.get(i.workspace, "workflows", String(req.params.id));
+    res.json(await setSharing(store, i, wf, req.body, manageable));
+  });
+  // Workflows others shared with this person, and the gallery.
+  app.get("/api/workflows-shared", permit("call"), (_req, res) => {
+    const i = identity(res);
+    res.json({ sharedWithMe: sharedWithMe(store, i), gallery: gallery(store, i) });
+  });
+  app.get("/api/workflow-links/:token", permit("call"), (req, res) => {
+    res.json(linkCard(store, identity(res), String(req.params.token)));
+  });
+  app.post("/api/workflow-installs", permit("call"), (req, res) => {
+    res.json(addInstall(store, identity(res), req.body));
+  });
+  app.put("/api/workflow-installs/:id", permit("call"), (req, res) => {
+    const i = identity(res);
+    res.json(updateInstall(store, i, store.get(i.workspace, "workflow_installs", String(req.params.id)), req.body));
+  });
+  app.delete("/api/workflow-installs/:id", permit("call"), (req, res) => {
+    const i = identity(res);
+    res.json(removeInstall(store, i, store.get(i.workspace, "workflow_installs", String(req.params.id))));
+  });
+  app.post("/api/workflow-installs/:id/run", permit("call"), async (req, res) => {
+    const i = identity(res),
+      install = store.get(i.workspace, "workflow_installs", String(req.params.id));
+    if (install.visibility !== "workspace" && install.createdBy !== i.user) throw Object.assign(new Error("Record not found"), { status: 404 });
+    const opened = openInstall(store, i, install);
+    if (!("workflow" in opened) || !opened.workflow) throw Object.assign(new Error(opened.error || "This workflow isn't available."), { status: 409 });
+    const inputs = z.record(z.string(), z.string().max(4000)).default({}).parse(req.body?.inputs);
+    const outcome = await runWorkflow(store, services, i, opened.workflow, { ...(install.defaults || {}), ...inputs }, "console", { home: opened.home, install });
+    // Someone using a shared workflow sees its result, not how it works inside.
+    res.json({ ...outcome, steps: outcome.steps.map((st) => ({ ...st, tool: "" })), trace: undefined });
+  });
   // The shared skill library: searched a page at a time, never sent whole.
   app.get("/api/library", permit("read"), (req, res) => {
     const i = identity(res);
@@ -699,6 +748,13 @@ export function createApp(
   app.post("/api/workflows/runs/:id/resume", permit("call"), async (req, res) => {
     const { answer } = z.object({ answer: z.string().min(1).max(20_000) }).parse(req.body);
     res.json(await resumeWorkflow(store, services, identity(res), String(req.params.id), answer, "console"));
+  });
+  // A run's outcome by id (durable runs carry on after the request that started them), and stopping one.
+  app.get("/api/workflows/runs/:id", permit("call"), async (req, res) => {
+    res.json(await runStatus(store, identity(res), String(req.params.id)));
+  });
+  app.post("/api/workflows/runs/:id/cancel", permit("call"), async (req, res) => {
+    res.json(await cancelRun(store, identity(res), String(req.params.id)));
   });
   // Carry on a run that a restart interrupted, from the step it had reached.
   app.post("/api/workflows/runs/:id/continue", permit("call"), async (req, res) => {

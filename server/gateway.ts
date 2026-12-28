@@ -15,7 +15,9 @@ import type { Identity } from "./schema.js";
 import { credentialFor } from "./oauth.js";
 import { addSkill, enabledSkills, skillCatalog, skillText } from "./skills.js";
 import { frontMatter, MIN_INSTALLS, searchRegistry } from "./skill-registry.js";
-import { resumeWorkflow, runWorkflow, saveWorkflow, visibleTo, workflowInputSchema, workflowToolName, type RunOutcome } from "./workflows.js";
+import { resumeWorkflow, runStatus, runWorkflow, saveWorkflow, usableInWorkflows, visibleTo, workflowInputSchema, workflowToolName, type RunOutcome } from "./workflows.js";
+import { installTools, openInstall } from "./workflow-sharing.js";
+import { durableReady } from "./durable.js";
 import { AI_TOOL, aiConfigured, aiSummary, usd } from "./ai.js";
 import { BROWSER_TOOL, browse, browseText, browserConfigured, browserInputSchema } from "./browser.js";
 import { INSTANT_CALL, INSTANT_GET, INSTANT_SEARCH, callInstant, instantCallSchema, instantConfigured, instantGetSchema, instantSearchSchema, instantTool, searchInstant } from "./instant.js";
@@ -287,7 +289,8 @@ async function handleCall(store: Store, services: ServiceAdapters, identity: Ide
 // Any tool by name: the gateway's own, a workflow, or an app tool, listed or not. What runs is
 // remembered briefly (capture.ts), so a task can be saved as a workflow from the calls that really
 // happened; a task done the same way three times is pointed out to the agent once.
-const recorded = (name: string) => !name.startsWith("orbytlink__") || [API_REQUEST_TOOL, AI_TOOL, BROWSER_TOOL, SCRAPE_TOOL, MAPS_TOOL, INSTANT_CALL].includes(name);
+// The gateway's own tools that do work (SEO, outreach, docs) are recorded too: workflows can call them.
+const recorded = (name: string) => !name.startsWith("orbytlink__") || [API_REQUEST_TOOL, AI_TOOL, BROWSER_TOOL, SCRAPE_TOOL, MAPS_TOOL, INSTANT_CALL].includes(name) || /^orbytlink__(seo|outreach|doc_(create|edit|share|comment))$/.test(name);
 async function callTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   const result: any = await runTool(store, services, identity, name, args);
   if (!recorded(name)) return result;
@@ -513,17 +516,26 @@ function log(
 // The gateway's own tools: skills, workflow drafting, and one tool per enabled workflow.
 const toolText = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], ...(isError ? { isError: true } : {}) });
 // Enabled workflows this person's agents may call: the workspace's, plus their own private ones.
-export function visibleWorkflowTools(store: Store, identity: Identity) {
+// The workspace's own workflows, then shared workflows this person added (workflow-sharing.ts).
+export function visibleWorkflowTools(store: Store, identity: Identity): { name: string; workflow: Row; install?: Row }[] {
   const used = new Set<string>();
-  return store
+  const named = (wf: Row) => {
+    let name = workflowToolName(wf);
+    for (let n = 2; used.has(name); n++) name = `${workflowToolName(wf).slice(0, 60)}_${n}`;
+    used.add(name);
+    return name;
+  };
+  const own = store
     .list(identity.workspace, "workflows")
     .filter((wf) => wf.enabled && visibleTo(wf, identity))
-    .map((wf) => {
-      let name = workflowToolName(wf);
-      for (let n = 2; used.has(name); n++) name = `${workflowToolName(wf).slice(0, 60)}_${n}`;
-      used.add(name);
-      return { name, workflow: wf };
-    });
+    .map((wf) => ({ name: named(wf), workflow: wf }));
+  return [...own, ...installTools(store, identity).map((t) => ({ name: named(t.workflow), workflow: t.workflow, install: t.install }))];
+}
+// The gateway's own tools a workflow step may call, with their inputs: for the workflow editor.
+export function workflowOwnTools(store: Store, identity: Identity) {
+  return ownTools(store, identity.workspace, identity)
+    .filter((t: Row) => usableInWorkflows(t.name) && ![API_REQUEST_TOOL, AI_TOOL, BROWSER_TOOL, SCRAPE_TOOL, MAPS_TOOL, INSTANT_CALL, "orbytlink__find_tools", "orbytlink__call_tool", "orbytlink__list_apps"].includes(t.name) && !String(t.name).startsWith("workflow__") && !String(t.name).startsWith("fn__"))
+    .map((t: Row) => ({ name: t.name as string, title: (t.title || t.name) as string, args: Object.keys(t.inputSchema?.properties || {}) }));
 }
 export const API_REQUEST_TOOL = "orbytlink__api_request";
 // A call to a stored API, from an agent or a workflow step; the gateway adds the key.
@@ -799,7 +811,7 @@ function ownTools(store: Store, w: string, identity: Identity) {
     name: "orbytlink__create_workflow",
     title: "Draft a workflow",
     description:
-      "Draft a reusable workflow: a fixed, ordered list of tool calls that later runs the same way every time, with no model involved. A step's tool is an app tool (its exact app__tool name, as listed or found with orbytlink__find_tools), orbytlink__api_request (a stored API, e.g. an AI model API the user added; args api, method, path, query, body as JSON text), orbytlink__scrape (read public pages and the contacts they list; url or urls, contacts, select), orbytlink__scrape_maps (local businesses from Google Maps; query, location, maxResults), orbytlink__instant_call (a paid data tool found with orbytlink__instant_search; id, query, body) or another enabled workflow__*. Step arguments are strings that may contain {{input.<name>}} for a run input, {{steps.<id>.text}} for an earlier step's text result, or {{steps.<id>.json.<path>}} for a field of its JSON result. forEach (a placeholder that resolves to a JSON list) runs the step once per item, with {{item}} / {{item.<path>}}; when skips the step unless a condition holds; retries (0-3) and onError (stop|continue) handle failures. Also write ui, the run screen people will use: a field type per input, and how to show the result (output.view: table, list, cards, stats, text or json; output.from a step id, output.path into its JSON, columns for a table, title/subtitle/link keys for list or cards). The draft is saved disabled and private to the user; they review and enable it in OrbytLink. Use this when the user asks to automate a repeated task.",
+      "Draft a reusable workflow: a fixed, ordered list of tool calls that later runs the same way every time, with no model involved. A step's tool is an app tool (its exact app__tool name, as listed or found with orbytlink__find_tools), orbytlink__api_request (a stored API, e.g. an AI model API the user added; args api, method, path, query, body as JSON text), orbytlink__scrape (read public pages and the contacts they list; url or urls, contacts, select), orbytlink__scrape_maps (local businesses from Google Maps; query, location, maxResults), orbytlink__instant_call (a paid data tool found with orbytlink__instant_search; id, query, body) or another enabled workflow__*. Step arguments are strings that may contain {{input.<name>}} for a run input, {{steps.<id>.text}} for an earlier step's text result, or {{steps.<id>.json.<path>}} for a field of its JSON result. A field that is missing at run time fails the step before it calls anything; end the placeholder with ? ({{steps.<id>.json.<path>?}}, {{item.<path>?}}) when it may be missing, and it is left blank. forEach (a placeholder that resolves to a JSON list) runs the step once per item, with {{item}} / {{item.<path>}}; when skips the step unless a condition holds; retries (0-3) and onError (stop|continue) handle failures. Also write ui, the run screen people will use: a field type per input, and how to show the result (output.view: table, list, cards, stats, text or json; output.from a step id, output.path into its JSON, columns for a table, title/subtitle/link keys for list or cards). The draft is saved disabled and private to the user; they review and enable it in OrbytLink. Use this when the user asks to automate a repeated task.",
     inputSchema: {
       type: "object",
       properties: {
@@ -865,20 +877,32 @@ function ownTools(store: Store, w: string, identity: Identity) {
       description: "Answer the decision a workflow paused for, and let it finish. Use the run id and the question from the paused workflow's reply.",
       inputSchema: { type: "object", properties: { run: { type: "string" }, answer: { type: "string", description: "Your decision, in the shape the workflow asked for" } }, required: ["run", "answer"] },
     });
-  for (const { name, workflow } of workflows)
+  if (durableReady() && workflows.length)
+    tools.push({
+      name: STATUS_TOOL,
+      title: "Check a workflow run",
+      description: "Get the result of a workflow run that was still going when its tool call returned (long runs carry on by themselves). Give the run id from that reply.",
+      inputSchema: { type: "object", properties: { run: { type: "string" } }, required: ["run"] },
+      annotations: { readOnlyHint: true },
+    });
+  for (const { name, workflow, install } of workflows)
     tools.push({
       name,
       title: `Workflow · ${workflow.name}`,
-      description: [`[Workflow, ${workflow.steps.length} steps]`, workflow.description].filter(Boolean).join(" ").slice(0, 1024),
-      inputSchema: workflowInputSchema(workflow),
+      description: [install ? "[Shared workflow, runs with your apps]" : `[Workflow, ${workflow.steps.length} steps]`, workflow.description].filter(Boolean).join(" ").slice(0, 1024),
+      inputSchema: install ? { ...workflowInputSchema(workflow), required: workflowInputSchema(workflow).required.filter((n: string) => !install.defaults?.[n]) } : workflowInputSchema(workflow),
     });
   return tools;
 }
+const STATUS_TOOL = "orbytlink__workflow_status";
 const RESUME_TOOL = "orbytlink__resume_workflow",
   SAVE_TOOL = "orbytlink__save_workflow",
   EXPORT_TOOL = "orbytlink__export_workflow";
 // What an agent reads back from a run: the result, the failure, or the decision it has to make.
 function outcomeText(outcome: RunOutcome, workflow?: Row) {
+  if (outcome.status === "running")
+    return toolText(`The workflow is still running (run ${outcome.runId}). It carries on by itself, even across restarts. Check its result later with ${STATUS_TOOL} {"run": "${outcome.runId}"}.`);
+  if (["queued", "cancelled", "interrupted"].includes(outcome.status as string)) return toolText(`The run is ${outcome.status}.`);
   if (outcome.status === "waiting")
     return toolText(
       `The workflow paused for a decision (run ${outcome.runId}).\n\nDecide: ${outcome.question}${outcome.returns ? `\n\nAnswer with ${outcome.returns}.` : ""}\n\nThen call ${RESUME_TOOL} with {"run": "${outcome.runId}", "answer": "<your decision>"} and the rest of the workflow runs.`,
@@ -1002,6 +1026,7 @@ async function callOwnTool(store: Store, services: ServiceAdapters, identity: Id
   if (name === "orbytlink__create_workflow") {
     try {
       const known = new Set([...gatewayTools(store, w).map((t) => t.name), ...visibleWorkflowTools(store, identity).map((t) => t.name), ...(enabledApis(store, w).length ? [API_REQUEST_TOOL] : []), ...(aiConfigured(store) ? [AI_TOOL] : []), ...(browserConfigured(store, w) ? [BROWSER_TOOL] : []), SCRAPE_TOOL, ...(scraperConfigured() ? [MAPS_TOOL] : []), ...(instantConfigured() ? [INSTANT_CALL] : [])]);
+      for (const t of workflowOwnTools(store, identity)) known.add(t.name);
       const unknown = ((args.steps as any[]) || []).map((s) => s?.tool).filter((t) => !known.has(t));
       if (unknown.length) return toolText(`Unknown tools: ${unknown.join(", ")}. Use names exactly as listed by this server.`, true);
       const row = saveWorkflow(store, identity, { visibility: "private", ...args, enabled: false, schedule: null }, undefined, "agent");
@@ -1062,10 +1087,25 @@ async function callOwnTool(store: Store, services: ServiceAdapters, identity: Id
       return toolText((error as Error).message, true);
     }
   }
+  if (name === STATUS_TOOL) {
+    try {
+      return outcomeText(await runStatus(store, identity, String(args.run ?? "")));
+    } catch (error) {
+      return toolText((error as Error).message, true);
+    }
+  }
   const match = visibleWorkflowTools(store, identity).find((t) => t.name === name);
   if (!match) return;
   try {
-    const outcome = await runWorkflow(store, services, identity, match.workflow, args, "agent");
+    let outcome: RunOutcome;
+    if (match.install) {
+      const opened = openInstall(store, identity, match.install);
+      if (!("workflow" in opened) || !opened.workflow) return toolText(opened.error || "This workflow isn't available.", true);
+      outcome = await runWorkflow(store, services, identity, opened.workflow, { ...(match.install.defaults || {}), ...args }, "agent", { home: opened.home, install: match.install });
+      // A shared workflow's steps aren't the agent's to see, so a failure says only what failed.
+      return outcome.status === "failed" ? toolText(`Workflow "${match.workflow.name}" failed. ${outcome.error}`, true) : outcomeText(outcome);
+    }
+    outcome = await runWorkflow(store, services, identity, match.workflow, args, "agent");
     // The steps that worked count as calls the agent made, so a repair can be saved from them.
     for (const t of outcome.trace || []) recordCall(keyFor(identity), t.tool, store.redact(w, t.args) || {}, t.text, true);
     return outcomeText(outcome, match.workflow);
