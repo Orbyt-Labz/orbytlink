@@ -596,6 +596,7 @@ td small.muted { display: block; margin-top: 4px; }
 
 /* Settings, after v0's settings dialog (Nav/Settings): tabs, section labels, row lists. */
 .settings-layout { display: grid; grid-template-columns: 230px minmax(0, 720px); gap: 24px; align-items: start; }
+.settings-layout.wide { grid-template-columns: 230px minmax(0, 1fr); }
 .settings-tabs { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
 .settings-tabs button { justify-content: flex-start; gap: 8px; height: 40px; padding: 0 12px; border-radius: 12px; font-size: 14px; color: var(--muted-foreground); }
 .settings-tabs button svg { flex-shrink: 0; }
@@ -620,7 +621,7 @@ td small.muted { display: block; margin-top: 4px; }
 .button-link { display: inline-flex; align-items: center; justify-content: center; }
 .settings-note { padding: 0 4px; }
 @media (max-width: 768px) {
-  .settings-layout { grid-template-columns: 1fr; }
+  .settings-layout, .settings-layout.wide { grid-template-columns: minmax(0, 1fr); }
   .settings-tabs { position: static; flex-direction: row; overflow-x: auto; }
   .setting-row { flex-direction: column; align-items: stretch; }
   .inline-edit input { width: 100%; flex: 1; }

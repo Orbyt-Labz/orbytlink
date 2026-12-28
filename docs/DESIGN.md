@@ -137,7 +137,9 @@ grey text; active = `--active` + foreground) and a content column of sections. E
 a 12px uppercase grey label above a 12px-radius bordered list of rows: label (14px) with a 12px
 grey description on the left, the control (36px input/select, `.compact` button) on the right,
 `--border` dividers. Changes apply in place; a name field shows Save only once edited. The
-danger section uses a red label and a faint red border. Never a single long form.
+danger section uses a red label and a faint red border. Never a single long form. Team and
+Activity are tabs here, not sidebar pages: they hold normal boxes and tables and use the full
+width of the column. Each tab has its own address (`#team`, `#activity`, `#credit` …).
 
 ## 7. Exception: Connect agents
 

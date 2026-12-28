@@ -71,9 +71,12 @@ import "./styles.css";
 // The operator's admin portal, loaded only when an operator opens /admin.
 const AdminApp = lazy(() => import("./admin-ui").then((m) => ({ default: m.AdminApp })));
 type Data = Record<string, any>;
-// #credit (linked from agents' "not enough credit" messages) is the AI credit tab of Settings.
+// Each tab of Settings has its own address, so it can be linked to (#credit from agents' "not enough
+// credit" messages, #team from invites) and survives a reload.
+const settingsHashes: Record<string, string> = { general: "settings", account: "account", team: "team", activity: "activity", gateway: "gateway", ai: "credit" };
+const settingsTabOfHash = () => Object.keys(settingsHashes).find((tab) => `#${settingsHashes[tab]}` === location.hash);
 // Apps has no page of its own (it is a group in the sidebar), so old #apps links land on Connections.
-const pageOfHash = () => (location.hash === "#credit" ? "settings" : location.hash === "#apps" ? "connections" : location.hash.slice(1) || "connections");
+const pageOfHash = () => (settingsTabOfHash() ? "settings" : location.hash === "#apps" ? "connections" : location.hash.slice(1) || "connections");
 const nav = [
   ["Connections", Link2],
   ["Catalog", LayoutGrid],
@@ -82,8 +85,6 @@ const nav = [
   ["Docs", FileText],
   ["Apps", AppWindow],
   ["Connect agents", Zap],
-  ["Team", Users],
-  ["Activity", Activity],
   ["Settings", Settings2],
 ] as const;
 const slug = (s: string) => s.toLowerCase().replace(/ /g, "-");
@@ -429,7 +430,7 @@ export function App() {
       // Without storage the link still works if the person is already signed in.
     }
     history.replaceState(null, "", "#team");
-    setPage("team");
+    setPage("settings");
   }, []);
   useEffect(() => {
     if (!state || joinChecked.current) return;
@@ -774,9 +775,7 @@ export function App() {
                   Workflows: "Multi-step tasks across your apps, run in one go.",
                   Docs: "Docs you and your agents write. Private until you share them.",
                   "Connect agents": "Connect Claude, Codex, Cursor and any other MCP client to every app in this gateway.",
-                  Team: s.org ? `Members of ${s.org.name}.` : "Share your apps with teammates.",
-                  Activity: "Tool calls and changes.",
-                  Settings: "Workspace and account preferences.",
+                  Settings: "Workspace, team and account.",
                 } as Data)[title]}
               </p>
             </div>
@@ -785,8 +784,6 @@ export function App() {
               {title === "Skills" && s.identity.permissions.includes("call") && <button className="primary" onClick={() => setDialog({ type: "skill-editor", data: {} })}><Plus size={16} /> New skill</button>}
               {title === "Workflows" && s.identity.permissions.includes("call") && <button className="primary" onClick={() => setDialog({ type: "workflow", data: { draft: blankWorkflow(canConfigure) } })}><Plus size={16} /> New workflow</button>}
               {title === "Docs" && s.identity.email && <button className="primary" disabled={busy} onClick={() => setDialog({ type: "new-doc" })}><Plus size={16} /> New doc</button>}
-              {title === "Team" && s.org && isAdmin && <button className="primary" onClick={() => setDialog({ type: "invite" })}><Plus size={16} /> Invite member</button>}
-              
             </div>
           </div>
           )}
@@ -907,59 +904,10 @@ export function App() {
           )}
           {title === "Docs" && <DocsPage state={s} call={api} />}
           {appOfPage(page) && <AppView key={appOfPage(page)} id={appOfPage(page)} call={api} operator={!!apps.operator} onChanged={() => setAppsChanged((n) => n + 1)} />}
-          {title === "Team" && (
-            <TeamPage state={s} busy={busy} isAdmin={isAdmin} onDialog={setDialog} onRole={(m: Data, role: string) => act(() => api(`/org/members/${m.id}`, { role }, "PUT"), "Role updated", false)} onRevokeInvite={(i: Data) => act(() => api(`/org/invites/${i.id}`, {}, "DELETE"), "Invite revoked", false)} onResendInvite={(i: Data) => act(async () => { const invite = await api(`/org/invites/${i.id}/resend`, {}); if (!invite.emailed) setDialog({ type: "invite-link", data: invite }); return { toast: invite.emailed ? `Invite resent to ${invite.email}` : "Invite link renewed" }; }, "Invite resent", false)} />
-          )}
-          {title === "Activity" && (
-            <>
-              <section className="panel">
-                <div className="section-heading"><h2>Tool calls</h2><span className="count">{s.calls.length}</span></div>
-                {s.calls.length ? <div className="table-scroll">
-                  <table>
-                    <thead><tr><th>Tool</th><th>Connection</th><th>Result</th><th>Duration</th><th>When</th></tr></thead>
-                    <tbody>
-                      {s.calls.map((c: Data) => (
-                        <tr key={c.id}><td><code>{c.tool}</code></td><td>{c.connection}</td><td><Status value={c.status === "ok" ? "succeeded" : "failed"} /></td><td className="muted">{c.ms} ms</td><td className="muted">{when(c.createdAt)}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div> : <Empty icon={Activity} title="No tool calls yet">Tool calls from your agents appear here.</Empty>}
-              </section>
-              {s.apiCalls.length > 0 && (
-                <section className="panel">
-                  <div className="section-heading"><h2>API requests</h2><span className="count">{s.apiCalls.length}</span></div>
-                  <div className="table-scroll">
-                    <table>
-                      <thead><tr><th>API</th><th>Request</th><th>Status</th><th>Time</th><th>When</th></tr></thead>
-                      <tbody>
-                        {s.apiCalls.map((c: Data) => (
-                          <tr key={c.id}>
-                            <td><strong>{c.api}</strong></td>
-                            <td><code className="api-req"><b>{c.method}</b> {c.path}</code></td>
-                            <td><span className={`http ${c.status < 300 ? "ok" : c.status < 500 ? "warn" : "bad"}`}>{c.status}</span></td>
-                            <td className="muted">{c.ms} ms</td>
-                            <td className="muted">{when(c.createdAt)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              )}
-              <section className="panel">
-                <div className="section-heading"><h2>Audit trail</h2><span className="count">{s.audit.length}</span></div>
-                <div className="audit-list">
-                  {s.audit.map((a: Data) => (
-                    <div key={a.id}><Activity size={14} /><strong>{a.action}</strong><span>{a.target}</span><small>{when(a.createdAt)}</small></div>
-                  ))}
-                  {!s.audit.length && <p className="muted">Configuration changes are recorded here.</p>}
-                </div>
-              </section>
-            </>
-          )}
           {title === "Settings" && (
             <SettingsPage
               state={s}
+              team={<TeamPage state={s} busy={busy} isAdmin={isAdmin} onDialog={setDialog} onRole={(m: Data, role: string) => act(() => api(`/org/members/${m.id}`, { role }, "PUT"), "Role updated", false)} onRevokeInvite={(i: Data) => act(() => api(`/org/invites/${i.id}`, {}, "DELETE"), "Invite revoked", false)} onResendInvite={(i: Data) => act(async () => { const invite = await api(`/org/invites/${i.id}/resend`, {}); if (!invite.emailed) setDialog({ type: "invite-link", data: invite }); return { toast: invite.emailed ? `Invite resent to ${invite.email}` : "Invite link renewed" }; }, "Invite resent", false)} />}
               onRefresh={() => void refresh()}
               busy={busy}
               canConfigure={canConfigure}
@@ -3081,25 +3029,30 @@ function SettingRow({ label, hint, children }: { label: string; hint?: ReactNode
     </div>
   );
 }
-function SettingsPage({ state: s, busy, canConfigure, appearance, copy, onDialog, onName, onTheme, onSignOut, onSignOutEverywhere, onRefresh }: any) {
+function SettingsPage({ state: s, team, busy, canConfigure, appearance, copy, onDialog, onName, onTheme, onSignOut, onSignOutEverywhere, onRefresh }: any) {
   const tabs = [
     ["general", "General", Settings2],
     ["account", "Account", UserRound],
-    ...(s.org ? [["organization", "Organization", Users]] : []),
+    ["team", "Team", Users],
+    ["activity", "Activity", Activity],
     ["gateway", "Gateway", Zap],
     ["ai", "AI credit", Sparkles],
   ] as [string, string, any][];
   // Coming back from a payment (?pay_order=…, or ?cf_order=… from older orders) opens the AI credit tab, where the result is shown.
-  const [tab, setTab] = useState(() => (/[?&](pay_order|cf_order)=/.test(window.location.search) || location.hash === "#credit" ? "ai" : "general"));
+  const [tab, setTab] = useState(() => (/[?&](pay_order|cf_order)=/.test(window.location.search) ? "ai" : settingsTabOfHash() || "general"));
+  useEffect(() => {
+    const follow = () => setTab((now) => settingsTabOfHash() ?? now);
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   const active = tabs.some(([id]) => id === tab) ? tab : "general";
   const settings = s.settings[0];
   const [name, setName] = useState(settings.name);
-  const me = s.org?.members?.find((m: Data) => m.you);
   return (
-    <div className="settings-layout">
+    <div className={`settings-layout ${active === "team" || active === "activity" ? "wide" : ""}`}>
       <nav className="settings-tabs" aria-label="Settings sections" role="tablist">
         {tabs.map(([id, label, Icon]) => (
-          <button type="button" role="tab" aria-selected={active === id} className={active === id ? "active" : ""} key={id} onClick={() => setTab(id)}>
+          <button type="button" role="tab" aria-selected={active === id} className={active === id ? "active" : ""} key={id} onClick={() => { setTab(id); location.hash = settingsHashes[id]; }}>
             <Icon size={16} /> {label}
           </button>
         ))}
@@ -3152,29 +3105,8 @@ function SettingsPage({ state: s, busy, canConfigure, appearance, copy, onDialog
             </SettingSection>
           </>
         )}
-        {active === "organization" && s.org && (
-          <>
-            <SettingSection heading="Organization">
-              <SettingRow label="Your role" hint={s.identity.role === "admin" ? "You can manage connections, members and settings." : "You can use connected apps but not change them."}>
-                <span className="tag">{s.identity.role}</span>
-              </SettingRow>
-              <SettingRow label="Members" hint={`${s.org.members.length} ${s.org.members.length === 1 ? "person" : "people"}${s.org.invites.length ? ` · ${s.org.invites.length} pending invite${s.org.invites.length === 1 ? "" : "s"}` : ""}`}>
-                <a className="secondary compact button-link" href="#team">Manage</a>
-              </SettingRow>
-            </SettingSection>
-            <SettingSection heading="Danger zone" danger>
-              {s.identity.role === "admin" ? (
-                <SettingRow label="Delete organization" hint="Deletes its connections and removes all members.">
-                  <button className="danger compact" onClick={() => onDialog({ type: "delete-org" })}>Delete</button>
-                </SettingRow>
-              ) : (
-                <SettingRow label="Leave organization" hint="You lose access immediately and your tokens for it are revoked.">
-                  <button className="danger compact" disabled={!me} onClick={() => onDialog({ type: "remove-member", data: me })}>Leave</button>
-                </SettingRow>
-              )}
-            </SettingSection>
-          </>
-        )}
+        {active === "team" && team}
+        {active === "activity" && <ActivityLog state={s} />}
         {active === "gateway" && (
           <>
             <SettingSection heading="Endpoints">
@@ -3197,6 +3129,56 @@ function SettingsPage({ state: s, busy, canConfigure, appearance, copy, onDialog
     </div>
   );
 }
+// Tool calls, API requests and configuration changes: a tab of Settings.
+function ActivityLog({ state: s }: { state: Data }) {
+  return (
+    <>
+      <section className="panel">
+        <div className="section-heading"><h2>Tool calls</h2><span className="count">{s.calls.length}</span></div>
+        {s.calls.length ? <div className="table-scroll">
+          <table>
+            <thead><tr><th>Tool</th><th>Connection</th><th>Result</th><th>Duration</th><th>When</th></tr></thead>
+            <tbody>
+              {s.calls.map((c: Data) => (
+                <tr key={c.id}><td><code>{c.tool}</code></td><td>{c.connection}</td><td><Status value={c.status === "ok" ? "succeeded" : "failed"} /></td><td className="muted">{c.ms} ms</td><td className="muted">{when(c.createdAt)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div> : <Empty icon={Activity} title="No tool calls yet">Tool calls from your agents appear here.</Empty>}
+      </section>
+      {s.apiCalls.length > 0 && (
+        <section className="panel">
+          <div className="section-heading"><h2>API requests</h2><span className="count">{s.apiCalls.length}</span></div>
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>API</th><th>Request</th><th>Status</th><th>Time</th><th>When</th></tr></thead>
+              <tbody>
+                {s.apiCalls.map((c: Data) => (
+                  <tr key={c.id}>
+                    <td><strong>{c.api}</strong></td>
+                    <td><code className="api-req"><b>{c.method}</b> {c.path}</code></td>
+                    <td><span className={`http ${c.status < 300 ? "ok" : c.status < 500 ? "warn" : "bad"}`}>{c.status}</span></td>
+                    <td className="muted">{c.ms} ms</td>
+                    <td className="muted">{when(c.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      <section className="panel">
+        <div className="section-heading"><h2>Audit trail</h2><span className="count">{s.audit.length}</span></div>
+        <div className="audit-list">
+          {s.audit.map((a: Data) => (
+            <div key={a.id}><Activity size={14} /><strong>{a.action}</strong><span>{a.target}</span><small>{when(a.createdAt)}</small></div>
+          ))}
+          {!s.audit.length && <p className="muted">Configuration changes are recorded here.</p>}
+        </div>
+      </section>
+    </>
+  );
+}
 function TeamPage({ state: s, busy, isAdmin, onDialog, onRole, onRevokeInvite, onResendInvite }: any) {
   if (!s.org)
     return (
@@ -3210,7 +3192,7 @@ function TeamPage({ state: s, busy, isAdmin, onDialog, onRole, onRevokeInvite, o
   return (
     <>
       <section className="panel">
-        <div className="section-heading"><h2>Members</h2><span className="count">{members.length}</span></div>
+        <div className="section-heading"><h2>Members of {s.org.name}<span className="count">{members.length}</span></h2>{isAdmin && <button className="primary compact" onClick={() => onDialog({ type: "invite" })}><Plus size={14} /> Invite member</button>}</div>
         <div className="table-scroll">
           <table>
             <thead><tr><th>Member</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>

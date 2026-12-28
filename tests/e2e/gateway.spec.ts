@@ -13,10 +13,21 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible();
 });
 test("navigates the gateway and issues a token for Claude", async ({ page }) => {
-  for (const name of ["Connect agents", "Activity", "Settings", "Connections"]) {
+  for (const name of ["Connect agents", "Settings", "Connections"]) {
     await page.locator(".sidebar nav").getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name: name === "Connect agents" ? "Connect any agent" : name, level: 1 })).toBeVisible();
   }
+  // Team and Activity are tabs of Settings, each with its own address; old links still open them.
+  await expect(page.locator(".sidebar nav").getByRole("link", { name: /^(Team|Activity)$/ })).toHaveCount(0);
+  await page.goto("/#activity");
+  await expect(page.getByRole("tab", { name: "Activity" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Audit trail" })).toBeVisible();
+  await page.getByRole("tab", { name: "Team" }).click();
+  await expect(page).toHaveURL(/#team$/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Team" })).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(page.getByRole("tab", { name: "Activity" })).toHaveAttribute("aria-selected", "true");
   await page.locator(".sidebar nav").getByRole("link", { name: "Connect agents" }).click();
   await page.getByRole("button", { name: "Create token" }).first().click();
   await page.getByLabel("Token name").fill("Playwright");
@@ -39,7 +50,8 @@ test("opens sign-up with the email from the landing page's early-access link", a
   expect(new URL(visitor.url()).hash).toBe("");
 });
 test("creates an organization, invites a teammate by link, and promotes them to admin", async ({ page, browser, baseURL }) => {
-  await page.locator(".sidebar nav").getByRole("link", { name: "Team" }).click();
+  await page.locator(".sidebar nav").getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Team" }).click();
   await page.getByRole("button", { name: "Create organization" }).first().click();
   await page.getByLabel("Organization name").fill("Acme Corp");
   await page.locator(".modal").getByRole("button", { name: "Create organization" }).click();

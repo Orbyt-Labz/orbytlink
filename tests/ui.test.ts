@@ -116,7 +116,8 @@ it("shows only gateway screens, with no chat or agent features", async () => {
   await login();
   for (const [hash, heading] of [
     ["connect-agents", "Connect any agent"],
-    ["activity", "Activity"],
+    ["activity", "Settings"],
+    ["team", "Settings"],
     ["settings", "Settings"],
     ["connections", "Connections"],
   ]) {

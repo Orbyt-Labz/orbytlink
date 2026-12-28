@@ -106,7 +106,7 @@ Connections can sign in to the app with OAuth instead of a pasted credential
 
 Every account has a personal workspace. Anyone can create an **organization**, a shared
 workspace with its own connections, credentials, tokens and activity, and becomes its
-first admin. The Team page and the sidebar's workspace switcher manage them.
+first admin. Settings → Team and the sidebar's workspace switcher manage them.
 
 | Role | Can |
 |---|---|
