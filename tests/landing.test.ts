@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "node-html-parser";
 import { expect, it } from "vitest";
+import { activePlans } from "../server/plans";
 import { catalog } from "../src/catalog";
 
 // The public site as it is served, without JavaScript.
@@ -38,4 +39,14 @@ it.each([["skills", ".item-title"], ["tools", ".tool-name"], ["models", ".model-
   expect(words).toBeGreaterThanOrEqual(100);
   expect(words).toBeLessThanOrEqual(150);
   if (view === "tools") for (const c of catalog) expect(page.querySelector("#catalog-results")!.text).toContain(c.description);
+});
+
+it("no page says OrbytLink is free, in early access or has no subscription, and the plan matches the app", () => {
+  const stale = /early.access|gateway is free|free gateway|create a free account|no subscriptions?|no plans|seats or plans|nothing renews|never charged automatically/i;
+  for (const f of [...files, "llms.txt", "blog/rss.xml"]) expect(read(f).match(stale)?.[0], f).toBeUndefined();
+  const [core] = activePlans();
+  for (const f of ["index.html", "pricing.html", "terms.html", "llms.txt"]) {
+    expect(read(f)).toContain(`$${core.priceUsd} a month`);
+    expect(read(f)).toContain(`$${core.includedCreditUsd} of credit each`);
+  }
 });

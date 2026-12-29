@@ -15,7 +15,7 @@ OrbytLink is a gateway for AI agents. A team connects each app once (an MCP serv
 - **One connection point.** Add apps from a catalog of ready-made MCP servers and APIs, or add your own. Agents use one MCP endpoint and one token per agent.
 - **Teams and access.** Workspaces can be shared with an organization, with admin and member roles and invite links, so people share connections without sharing secrets.
 - **Skills.** A shared library of agent skills (written instructions for a task) that agents can find and load when they are relevant. Skills can be private, shared with a team, or public.
-- **Workflows.** When an agent finishes a task well, OrbytLink can capture it as a workflow: a fixed, ordered list of tool calls that runs the same way every time, on a schedule or on demand, without a model in the loop. A workflow can include decision steps, retries, saved state, cached results and a step-by-step run log. Workflows export to and import from a plain Markdown file.
+- **Workflows.** When an agent finishes a task well, OrbytLink can capture it as a workflow: a fixed, ordered list of tool calls that runs the same way every time, on demand, or on a schedule with the Core plan, without a model in the loop. A workflow can include decision steps, retries, saved state, cached results and a step-by-step run log. Workflows export to and import from a plain Markdown file.
 - **AI models.** Teams can call text models through OrbytLink and pay for what they use from prepaid credit.
 
 ## Key pages
@@ -27,7 +27,7 @@ OrbytLink is a gateway for AI agents. A team connects each app once (an MCP serv
 - [Skills and workflows](https://orbytlink.com/skills): bundled agent skills, workflow templates, and tool references
 - [Privacy policy](https://orbytlink.com/privacy): how OrbytLink handles website and account data
 - [Terms of service](https://orbytlink.com/terms): terms for using OrbytLink
-- [Pricing](https://orbytlink.com/pricing): free gateway in early access; AI models paid from prepaid credit at provider cost, plus an 8% payment fee when buying credit
+- [Pricing](https://orbytlink.com/pricing): <!-- plan:llms -->pay as you go with no monthly fee, or Core at $110 a month with $15 of credit each month; Core adds email campaigns, scheduled SEO tracking and scheduled workflows; AI models at provider cost, plus an 8% payment fee when buying credit<!-- /plan -->
 - [Refund policy](https://orbytlink.com/refund): unused credit refundable within 14 days
 - [About](https://orbytlink.com/about): what OrbytLink is and the company behind it, Orbytlabs
 - [Contact](https://orbytlink.com/contact): hello@orbytlink.com

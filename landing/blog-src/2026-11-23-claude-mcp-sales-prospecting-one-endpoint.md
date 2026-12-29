@@ -93,7 +93,7 @@ Because credentials live in the gateway, removing a teammate or revoking an agen
 | Spend control | Settings in each provider | Whatever you build | Approval settings stay in each provider; admins can cap AI model spend |
 | Repeating a good run | Prompt it again | Whatever you build | Save it as a workflow |
 | Removing a teammate | Rotate keys in each place | Remove at the proxy | Remove the member or revoke the token |
-| Cost of the layer | None | Your engineering time and hosting | Free in early access; AI models are billed from prepaid credit |
+| Cost of the layer | None | Your engineering time and hosting | See [pricing](https://orbytlink.com/pricing); AI models are billed from prepaid credit |
 | Best for | One person, one or two servers | Teams with platform engineers and special requirements | Teams that want it hosted and ready |
 
 A direct connection is the right call when you are the only user and you connect one or two servers. A DIY proxy makes sense if you have special requirements and engineers to run it. A hosted gateway fits the middle: a team that wants shared connections without building the plumbing.
@@ -142,4 +142,4 @@ In OrbytLink, on the server. Agents never hold the keys, so a laptop or a shared
 
 ### How much does OrbytLink cost?
 
-The gateway is free in early access. AI models used through OrbytLink are billed per token from prepaid credit, at the price listed for each model in the catalog. Failed calls are free, and admins can set a monthly limit. See [pricing](https://orbytlink.com/pricing).
+OrbytLink has a monthly plan, Core, that adds email campaigns, scheduled SEO tracking and scheduled workflows. AI models used through OrbytLink are billed per token from prepaid credit, at the price listed for each model in the catalog. Failed calls are free, and admins can set a monthly limit. See [pricing](https://orbytlink.com/pricing) for the current options.

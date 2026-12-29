@@ -96,6 +96,7 @@ const pages = [
       ["When someone unsubscribes", "They get nothing more from any campaign in your workspace."],
     ],
     questions: [
+      ["Do I need a paid plan?", 'Yes. Email campaigns are part of the Core plan. See <a href="/pricing">pricing</a>.'],
       ["Which mailboxes can I send from?", "Gmail. You sign in with Google and emails are sent from your own address."],
       ["Can Claude send without me?", "Only if you turn off review for a campaign. With it on, nothing goes out until the email is approved."],
       ["Does each lead get a different email?", "They can. Use one template with details such as first name, or let AI write each email from what is known about the person."],

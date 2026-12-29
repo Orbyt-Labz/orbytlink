@@ -301,3 +301,7 @@
 .job-cards .what { margin-top: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
 .job-cards .body-3 { margin-top: 12px; }
 @media (max-width: 900px) { .job-cards { grid-template-columns: 1fr; margin-top: 32px; } }
+
+/* Two ways to pay */
+.price.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); max-width: 880px; margin-inline: auto; }
+.price.two .body-3 { margin-top: 12px; }
