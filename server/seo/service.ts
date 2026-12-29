@@ -912,6 +912,8 @@ export function rankChanges(store: Store, w: string, projectId: unknown, input: 
     lost: compared.filter((r) => r.then != null && r.now == null).map((r) => ({ id: r.id, keyword: r.keyword, then: r.then })),
     up: compared.filter((r) => (r.change ?? 0) > 0).sort((a, b) => b.change! - a.change!).slice(0, 10),
     down: compared.filter((r) => (r.change ?? 0) < 0).sort((a, b) => a.change! - b.change!).slice(0, 10),
+    // Where each keyword is now, best first: what there is to say before there is anything to compare.
+    positions: [...rows].sort((a, b) => (a.now ?? 999) - (b.now ?? 999)).slice(0, 30).map((r) => ({ keyword: r.keyword, now: r.now })),
     distribution: { now: spread((r) => r.now, rows), then: spread((r) => r.then, compared) },
   };
 }

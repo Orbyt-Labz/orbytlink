@@ -1,3 +1,4 @@
+import { useGateway } from "./seo/base.js";
 import { costLine, estimateRun } from "./workflow-cost.js";
 import { callCrmTool, crmTools } from "./crm.js";
 import { limitMessage, mayUse } from "./limits.js";
@@ -1118,3 +1119,5 @@ async function callOwnTool(store: Store, services: ServiceAdapters, identity: Id
     return toolText((error as Error).message, true);
   }
 }
+
+useGateway({ callGatewayTool, gatewayTools });

@@ -7,12 +7,11 @@
 // Calls run as the person using SEO, or for scheduled checks as the person who set them up.
 // Results are kept for a while (seo_cache), so asking the same question twice doesn't pay twice,
 // and what each call cost the workspace is recorded (seo_spend) to show what SEO has spent.
-import { DAY, fail, HOUR } from "./base.js";
+import { DAY, fail, gateway, HOUR } from "./base.js";
 import { createHash } from "node:crypto";
 import type { Store, Row } from "../store.js";
 import type { Identity } from "../schema.js";
 import type { ServiceAdapters } from "../adapters.js";
-import { callGatewayTool, gatewayTools } from "../gateway.js";
 import { callInstant, instantConfigured, instantEndpoint } from "../instant.js";
 import { aiSummary, creditLink } from "../ai.js";
 import { askForAddresses, realAddresses } from "./addresses.js";
@@ -47,7 +46,7 @@ export type Own = { state: "ready"; tool: string; name: string } | { state: "mis
 // The workspace's own DataForSEO connection: ready when it is connected, enabled and offers
 // api_request (the v3 server). The older server (one tool per endpoint, at /mcp) needs reconnecting.
 export function ownConnection(store: Store, w: string): Own {
-  const entry = gatewayTools(store, w).find((t) => isDataForSeo(t.connection) && t.tool.name === "api_request");
+  const entry = gateway().gatewayTools(store, w).find((t) => isDataForSeo(t.connection) && t.tool.name === "api_request");
   if (entry) return { state: "ready", tool: entry.name, name: entry.connection.name };
   const any = store.list(w, "connections").find(isDataForSeo);
   if (!any) return { state: "missing" };
@@ -157,7 +156,7 @@ export async function dfs(ctx: Ctx, path: string, body?: unknown[], opts: Reques
   const src = source(store, w);
   let env: any, cost: number;
   if (src.via === "own") {
-    const raw = await callGatewayTool(store, services, identity, src.tool, { method, path, ...(body ? { data: body } : {}), noAiMode: true }, { resultLimit: RESULT_LIMIT });
+    const raw = await gateway().callGatewayTool(store, services, identity, src.tool, { method, path, ...(body ? { data: body } : {}), noAiMode: true }, { resultLimit: RESULT_LIMIT });
     env = bodyOf(raw);
     cost = Number(env.cost) || 0;
   } else if (src.via === "instant") {

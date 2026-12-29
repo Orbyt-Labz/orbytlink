@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import {
   ClipboardCheck,
+  ListChecks,
   CreditCard,
   Activity,
   ArrowUpRight,
@@ -55,12 +56,13 @@ import { logoFiles } from "./brand-logos";
 import { moreApps, type ListedApp } from "./catalog-more";
 import { brands, monograms } from "./brand-icons";
 import { agents } from "./agents";
-import { bindTemplate, missingApps, templateLogos, workflowTemplates, type WorkflowTemplate } from "./workflow-templates";
+import { bindTemplate, missingApps, readyWorkflows, templateLogos, workflowTemplates, type WorkflowTemplate } from "./workflow-templates";
 import { FlowDiagram, type Describe, type StepNote } from "./workflow-flow";
 import { argSource, describeSchedule, ResultView, RunFields, StepOptions, stepChanges, WorkflowSettings } from "./workflow-ui";
 import { AddedWorkflows, AddFromLink, InstallSettings, SharedWithYou, ShareWorkflow } from "./workflow-sharing-ui";
 import { PlanSettings } from "./plan-ui";
 import { ApprovalsPage } from "./approvals-ui";
+import { StartPage } from "./first-run";
 import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
@@ -82,6 +84,7 @@ const settingsTabOfHash = () => Object.keys(settingsHashes).find((tab) => `#${se
 // Apps has no page of its own (it is a group in the sidebar), so old #apps links land on Connections.
 const pageOfHash = () => (settingsTabOfHash() ? "settings" : location.hash === "#apps" ? "connections" : location.hash.slice(1) || "connections");
 const nav = [
+  ["Start", ListChecks],
   ["Connections", Link2],
   ["Catalog", LayoutGrid],
   ["Skills", BookOpen],
@@ -363,7 +366,8 @@ export function App() {
   const refresh = async () => {
     try {
       // Defaults keep the console usable against an older server that lacks newer fields.
-      setState({ skills: [], workflows: [], workflowRuns: [], apis: [], apiCalls: [], workspaces: [], tokens: [], gatewayTools: [], org: null, ...(await api("/state")) });
+      const next = await api("/state");
+      setState({ skills: [], workflows: [], workflowRuns: [], apis: [], apiCalls: [], workspaces: [], tokens: [], gatewayTools: [], org: null, ...next });
       setAuth(false);
     } catch (e) {
       if ((e as Error).message === "Authentication required") setAuth(true);
@@ -491,14 +495,17 @@ export function App() {
     );
   }, [state]);
   // Back from an app's sign-in page: test the new connection, or explain what went wrong.
-  // First open with no page in the URL: send people with no agent connected to Connect agents,
-  // everyone else to Connections. Runs once, so later navigation is never overridden.
+  // First open with no page in the URL: a new workspace, or one part-way through its first steps, opens
+  // on Start; people with no agent connected on Connect agents; everyone else to Connections. Runs once, so later navigation is never overridden.
   const landed = useRef(false);
   useEffect(() => {
     if (!state || landed.current) return;
     landed.current = true;
     if (location.hash.slice(1)) return;
-    if (!state.tokens.length) {
+    if (state.firstRun?.show) {
+      history.replaceState(null, "", "#start");
+      setPage("start");
+    } else if (!state.tokens.length) {
       history.replaceState(null, "", "#connect-agents");
       setPage("connect-agents");
     }
@@ -765,7 +772,7 @@ export function App() {
           )}
         </div>
         <nav aria-label="Gateway navigation">
-          {nav.filter(([name]) => name !== "Approvals" || s.approvals?.connected || s.approvals?.crm > 0 || title === "Approvals").map(([name, Icon]) =>
+          {nav.filter(([name]) => (name !== "Approvals" || s.approvals?.connected || s.approvals?.crm > 0 || title === "Approvals") && (name !== "Start" || s.firstRun?.show || title === "Start")).map(([name, Icon]) =>
             name === "Apps" ? (
               // Apps is a group, not a page: it opens and closes the list of apps under it.
               <Fragment key={name}>
@@ -815,6 +822,7 @@ export function App() {
                   Catalog: "Apps, tools and AI models, ready to connect.",
                   Skills: "Instructions your agents follow for specific tasks.",
                   Workflows: "Multi-step tasks across your apps, run in one go.",
+                  Start: "What do you want to do first?",
                   Approvals: "Changes your agents and workflows suggest. Nothing happens until you approve it.",
                   Docs: "Docs you and your agents write. Private until you share them.",
                   "Connect agents": "Connect Claude, Codex, Cursor and any other MCP client to every app in this gateway.",
@@ -943,6 +951,20 @@ export function App() {
               onRemoveInstall={(i: Data) => setDialog({ type: "remove-install", data: i })}
               onChanged={() => void refresh()}
               notify={setToast}
+            />
+          )}
+          {title === "Start" && s.firstRun && (
+            <StartPage
+              state={s}
+              call={api}
+              refresh={refresh}
+              onSkip={() => void api("/first-run", { dismissed: true }).then(refresh).then(() => (location.hash = "connections"), (e) => setError(e.message))}
+              runReady={async (id, firstInputs) => {
+                const t = readyWorkflows.find((x) => x.id === id)!;
+                const draft = bindTemplate(t, toolIndex(s)) as Data;
+                const wf = s.workflows.find((x: Data) => x.source === "template" && x.name === t.name && x.enabled) ?? (await api("/workflows", { ...draft, steps: draft.steps.map(({ hint: _hint, ...st }: Data) => st), enabled: true, visibility: "private", source: "template" }));
+                setDialog({ type: "run", data: { ...wf, firstInputs } });
+              }}
             />
           )}
           {title === "Approvals" && <ApprovalsPage call={api} canDecide={s.identity.permissions.includes("call")} onChanged={() => void refresh()} />}
@@ -1190,6 +1212,7 @@ export function App() {
                 <li><strong>Choose tools.</strong> Turn off any tool Claude should not see.</li>
                 <li><strong>Connect agents.</strong> Create a token and add <code>{mcpUrl()}</code> to Claude, Codex, Cursor or any MCP client. </li>
               </ol>
+              <p><button className="secondary" onClick={() => { close(); void api("/first-run", { dismissed: false }).then(refresh); location.hash = "start"; }}>Open the first steps</button></p>
               <h3>What stays on the gateway</h3>
               <p>Your credentials never leave the server. Agents can only list and call tools.</p>
             </div>
@@ -1376,7 +1399,7 @@ export function App() {
               }
             />
           )}
-          {dialog.type === "run" && <RunWorkflow workflow={dialog.data!} onDone={() => void refresh()} />}
+          {dialog.type === "run" && <RunWorkflow workflow={dialog.data!} initial={dialog.data!.firstInputs} onDone={() => void refresh()} />}
           {dialog.type === "run-install" && (
             <RunWorkflow
               workflow={{ ...dialog.data!.card, id: dialog.data!.id, enabled: true }}

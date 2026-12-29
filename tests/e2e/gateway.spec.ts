@@ -7,8 +7,10 @@ test.beforeEach(async ({ page }) => {
   await page.locator("#password").fill("Correct-horse-ship-2026");
   await page.locator("#confirm_password").fill("Correct-horse-ship-2026");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  // A new account has no agent yet, so the first screen is Connect agents.
-  await expect(page.getByRole("heading", { name: "Connect any agent", level: 1 })).toBeVisible();
+  // A new account is asked what to do first, and can skip that.
+  await expect(page.getByRole("heading", { name: "Start", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Run a campaign/ })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await page.locator(".sidebar nav").getByRole("link", { name: "Connections" }).click();
   await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible();
 });
@@ -72,7 +74,7 @@ test("creates an organization, invites a teammate by link, and promotes them to 
   await bob.locator("#password").fill("Correct-horse-ship-2026");
   await bob.locator("#confirm_password").fill("Correct-horse-ship-2026");
   await bob.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(bob.getByRole("heading", { name: "Connect any agent", level: 1 })).toBeVisible();
+  await expect(bob.getByRole("heading", { name: "Start", level: 1 })).toBeVisible();
   await bob.goto(link.trim());
   await bob.reload();
   await expect(bob.getByRole("dialog", { name: "Join organization" })).toBeVisible();
@@ -216,4 +218,26 @@ test("adds an API with pasted docs and a key that is never shown again", async (
   await expect(detail.locator(".endpoint", { hasText: "/invoices" })).toBeVisible();
   await expect(detail.getByText("••••7781")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("sk_test_e2e_secret_value_7781");
+});
+test("walks a new workspace to its first campaign step by step, and back after skipping", async ({ page }) => {
+  await page.getByRole("button", { name: "How the gateway works" }).click();
+  await page.getByRole("button", { name: "Open the first steps" }).click();
+  await page.getByRole("button", { name: /Run a campaign/ }).click();
+  await expect(page.getByText("Connect your agent")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Gmail" })).toBeVisible();
+  // Nothing to write to yet.
+  await expect(page.getByRole("button", { name: "Write the campaign" })).toBeDisabled();
+  await page.getByLabel("One person per line: email, first name").fill("bo@example.com, Bo\ncy@example.com");
+  await page.getByRole("button", { name: "Save the list" }).click();
+  await expect(page.getByText("Your list: My first list, 2 people.")).toBeVisible();
+  await page.getByRole("button", { name: "Choose something else" }).click();
+  await page.getByRole("button", { name: /Track SEO and AI search/ }).click();
+  await page.getByLabel("Your site").fill("example.com");
+  await page.getByLabel("Searches you want to rank for, one per line").fill("fleet routing\nroute planner");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("example.com: 2 searches.")).toBeVisible();
+  // It is still there after a reload, until skipped.
+  await page.goto("/");
+  await page.reload();
+  await expect(page.locator(".sidebar nav").getByRole("link", { name: "Start" })).toBeVisible();
 });

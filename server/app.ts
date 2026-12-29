@@ -1,3 +1,4 @@
+import { configureFirstRun, firstRun } from "./first-run.js";
 import { configureCrm, connectedCrms, pendingChanges } from "./crm.js";
 import { costLine, estimateRun } from "./workflow-cost.js";
 import { READ as SEO_READS } from "./seo/tools.js";
@@ -122,7 +123,8 @@ export function createApp(
   initSeoTables(store);
   // The payment webhook is signed over the raw body, so keep it for that one route.
   app.use(express.json({ limit: "256kb", verify: (req: any, _res, buf) => { if (req.url?.startsWith("/api/payments/webhook") || req.url?.startsWith("/api/payments/dodo/webhook")) req.rawBody = buf.toString("utf8"); } }));
-  app.use("/api", rateLimit({ windowMs: 60000, limit: 180 }));
+  // API_RATE_LIMIT is raised only by the browser tests, which share one address.
+  app.use("/api", rateLimit({ windowMs: 60000, limit: Number(process.env.API_RATE_LIMIT) || 180, message: { error: "Too many requests. Wait a minute and try again." } }));
   // MCP clients such as Claude share egress IPs across many users; limit per credential.
   app.use(
     "/mcp",
@@ -310,6 +312,7 @@ export function createApp(
   configureSeoRoutes(app, store, services, permit);
   configureBilling(app, store, permit);
   configureCrm(app, store, permit);
+  configureFirstRun(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(
@@ -331,6 +334,7 @@ export function createApp(
           .slice(0, 50),
         workflowEngine: { durable: durableReady() },
         ai: aiSummary(store, i.workspace),
+        firstRun: firstRun(store, i),
         approvals: { crm: pendingChanges(store, i.workspace), connected: connectedCrms(store, i.workspace).length > 0 },
         billing: { ...billingState(store, i.workspace), usable: mayUse(store, i.workspace), paused: pausedWork(store, i.workspace) },
         browser: { ...browserSummary(store), configured: browserConfigured(store, i.workspace), devices: deviceSummary(store, i.workspace) },
