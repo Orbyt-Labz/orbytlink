@@ -1,6 +1,7 @@
 // Writes the introductions and the full lists into landing/{skills,tools,models,workflows}.html, so
 // they are in the page source and readable without JavaScript. Run with: npm run landing
 // Only the text between the intro/list markers and the counts is ever rewritten.
+// It also writes the main menu, which scripts/build-landing-jobs.mjs reuses.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,3 +53,31 @@ let home = readFileSync(join(LANDING, "index.html"), "utf8");
 for (const [view, n] of Object.entries({ tools: readyTools, models: count("models"), skills: count("skills"), workflows: count("workflows") }))
   home = put(home, new RegExp(`(?<=<a class="rv" href="/${view}"[^>]*><span class="num" )data-count="\\d+">\\d+`), `data-count="${n}">${n}`, `${view} count`);
 writeFileSync(join(LANDING, "index.html"), home);
+
+// The main menu, written into the pages that have one. The job pages take theirs from tools.html.
+const menu = [
+  { name: "Use cases", links: [["/find-customers", "Find customers", "Build a list with work emails"], ["/run-campaigns", "Run campaigns", "Approve emails and send from Gmail"]] },
+  { name: "Catalog", links: [["/tools", "Tools", "Apps and APIs to connect"], ["/models", "AI models", "Models and their prices"], ["/skills", "Skills", "Instructions for your agent"], ["/workflows", "Workflows", "Templates to copy and adapt"]] },
+  { href: "/pricing", name: "Pricing" },
+  { name: "Resources", links: [["/#how", "How it works", "One link for every app"], ["/docs", "Docs", "Connect your agent"], ["/blog/", "Blog", "Guides and updates"]] },
+];
+const chevron = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export function menus(page) {
+  const current = (href) => (href === page ? ' aria-current="page"' : "");
+  const desktop = menu.map((m) => m.href
+    ? `      <a href="${m.href}"${current(m.href)}>${m.name}</a>`
+    : `      <details${m.links.some(([h]) => h === page) ? ' class="current"' : ""}><summary>${m.name}${chevron}</summary><div class="menu-panel">${m.links.map(([h, n, about]) => `<a href="${h}"${current(h)}><b>${n}</b><span>${about}</span></a>`).join("")}</div></details>`).join("\n");
+  const phone = menu.map((m) => m.href
+    ? `  <a href="${m.href}"${current(m.href)}>${m.name}</a>`
+    : `  <div class="group"><h2>${m.name}</h2>${m.links.map(([h, n]) => `<a href="${h}"${current(h)}>${n}</a>`).join("")}</div>`).join("\n");
+  return { desktop: `<nav class="nav" aria-label="Main">\n${desktop}\n    </nav>`, phone: `<nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">\n${phone}\n  <a href="https://app.orbytlink.com/">Log in</a>\n</nav>` };
+}
+export function withMenu(html, page) {
+  const m = menus(page);
+  html = put(html, /<nav class="nav" aria-label="Main">[\s\S]*?<\/nav>/, m.desktop, "main menu");
+  return put(html, /<nav class="mobile-nav"[\s\S]*?<\/nav>/, m.phone, "phone menu");
+}
+for (const name of ["index", ...Object.keys(intros)]) {
+  const path = join(LANDING, `${name}.html`);
+  writeFileSync(path, withMenu(readFileSync(path, "utf8"), name === "index" ? "/" : `/${name}`));
+}

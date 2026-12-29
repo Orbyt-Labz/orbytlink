@@ -1,0 +1,22 @@
+/* The main menu on the home, catalog and job pages. The markup is written by scripts/build-landing-pages.mjs. */
+.nav { align-items: center; gap: 4px; }
+.nav > a, .nav summary { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-2); cursor: pointer; white-space: nowrap; transition: background-color 200ms var(--ease), color 200ms var(--ease); }
+.nav summary { list-style: none; user-select: none; }
+.nav summary::-webkit-details-marker { display: none; }
+.nav > a:hover, .nav summary:hover, .nav details[open] summary, .nav .current > summary { color: var(--text); }
+.nav > a:hover, .nav summary:hover, .nav details[open] summary { background: var(--surface); }
+.nav summary svg { width: 12px; height: 12px; transition: transform 200ms var(--ease); }
+.nav details[open] summary svg { transform: rotate(180deg); }
+.nav details { position: relative; }
+.nav .menu-panel { position: absolute; top: calc(100% + 20px); left: 0; z-index: 20; display: grid; gap: 2px; width: 300px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); box-shadow: 0 12px 32px rgb(32 33 34 / .1); }
+.nav .menu-panel a { display: block; height: auto; padding: 10px 12px; border-radius: 8px; color: var(--text); white-space: normal; }
+.nav .menu-panel a:hover, .nav .menu-panel a[aria-current="page"] { background: var(--surface); }
+.nav .menu-panel b, .nav .menu-panel span { display: block; font-size: 14px; line-height: 20px; }
+.nav .menu-panel b { font-weight: 500; }
+.nav .menu-panel span { font-weight: 400; color: var(--muted); }
+.mobile-nav.open { overflow-y: auto; gap: 24px; }
+.mobile-nav .group { display: grid; gap: 4px; }
+.mobile-nav h2 { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.mobile-nav a, .mobile-nav.open a { padding: 6px 0; font-size: 20px; line-height: 28px; font-weight: 500; color: var(--text); }
+@media (max-width: 1050px) { .nav { display: none; } }
+@media (max-width: 700px) { .mobile-nav.open { inset: 80px 0 0; padding: 24px 32px; } }

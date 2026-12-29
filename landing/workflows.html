@@ -29,6 +29,7 @@
 </script>
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="catalog.css">
+<link rel="stylesheet" href="nav.css">
 <script src="catalog-data.js" defer></script>
 <script src="catalog-logos.js" defer></script>
 <script src="model-data.js" defer></script>
@@ -68,15 +69,10 @@
   <div class="wrap">
     <a class="brand" href="./#top" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
     <nav class="nav" aria-label="Main">
-      <a href="./#how">How it works</a>
-      <a href="/find-customers">Find customers</a>
-      <a href="/run-campaigns">Run campaigns</a>
-      <a href="/skills">Skills</a>
-      <a href="/tools">Tools</a>
-      <a href="/models">AI models</a>
-      <a href="/workflows" aria-current="page">Workflows</a>
-      <a href="/blog/">Blog</a>
+      <details><summary>Use cases<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="menu-panel"><a href="/find-customers"><b>Find customers</b><span>Build a list with work emails</span></a><a href="/run-campaigns"><b>Run campaigns</b><span>Approve emails and send from Gmail</span></a></div></details>
+      <details class="current"><summary>Catalog<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="menu-panel"><a href="/tools"><b>Tools</b><span>Apps and APIs to connect</span></a><a href="/models"><b>AI models</b><span>Models and their prices</span></a><a href="/skills"><b>Skills</b><span>Instructions for your agent</span></a><a href="/workflows" aria-current="page"><b>Workflows</b><span>Templates to copy and adapt</span></a></div></details>
       <a href="/pricing">Pricing</a>
+      <details><summary>Resources<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="menu-panel"><a href="/#how"><b>How it works</b><span>One link for every app</span></a><a href="/docs"><b>Docs</b><span>Connect your agent</span></a><a href="/blog/"><b>Blog</b><span>Guides and updates</span></a></div></details>
     </nav>
     <div class="head-actions">
       <a class="login" href="https://app.orbytlink.com/">Log in</a>
@@ -88,15 +84,10 @@
   </div>
 </header>
 <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">
-  <a href="./#how">How it works</a>
-  <a href="/find-customers">Find customers</a>
-  <a href="/run-campaigns">Run campaigns</a>
-  <a href="/skills">Skills</a>
-  <a href="/tools">Tools</a>
-  <a href="/models">AI models</a>
-  <a href="/workflows" aria-current="page">Workflows</a>
-  <a href="/blog/">Blog</a>
+  <div class="group"><h2>Use cases</h2><a href="/find-customers">Find customers</a><a href="/run-campaigns">Run campaigns</a></div>
+  <div class="group"><h2>Catalog</h2><a href="/tools">Tools</a><a href="/models">AI models</a><a href="/skills">Skills</a><a href="/workflows" aria-current="page">Workflows</a></div>
   <a href="/pricing">Pricing</a>
+  <div class="group"><h2>Resources</h2><a href="/#how">How it works</a><a href="/docs">Docs</a><a href="/blog/">Blog</a></div>
   <a href="https://app.orbytlink.com/">Log in</a>
 </nav>
 
@@ -129,5 +120,6 @@
 </main>
 </div>
 <footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="/find-customers">Find customers</a><a href="/run-campaigns">Run campaigns</a><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav></footer>
+<script src="nav.js" defer></script>
 <script src="/ref.js" defer></script>
 </body></html>

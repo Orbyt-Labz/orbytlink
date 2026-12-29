@@ -3,10 +3,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withMenu } from "./build-landing-pages.mjs";
 
 const LANDING = join(dirname(fileURLToPath(import.meta.url)), "../landing");
 const APP = "https://app.orbytlink.com/";
-const shell = readFileSync(join(LANDING, "tools.html"), "utf8").replace(/ aria-current="page"/g, "");
+const shell = readFileSync(join(LANDING, "tools.html"), "utf8");
 const between = (a, b) => shell.slice(shell.indexOf(a), shell.indexOf(b, shell.indexOf(a)) + b.length);
 const icon = shell.match(/<link rel="icon"[^>]*>/)[0];
 
@@ -111,7 +112,7 @@ const cards = (items) => items.map(([h, t]) => `<div class="price-card"><h3 clas
 
 for (const p of pages) {
   const url = `https://orbytlink.com/${p.slug}`;
-  const html = `<!doctype html>
+  const html = withMenu(`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${p.title}</title>
@@ -139,6 +140,7 @@ ${icon}
 <link rel="stylesheet" href="catalog.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="job.css">
+<link rel="stylesheet" href="nav.css">
 </head><body class="job">
 <a class="skip-link" href="#content">Skip to content</a>
 ${between('<svg width="0" height="0"', "</defs>\n</svg>")}
@@ -195,9 +197,10 @@ ${between('<nav class="mobile-nav"', "</nav>")}
 </main>
 ${between('<footer class="catalog-footer">', "</footer>")}
 <script src="job.js" defer></script>
+<script src="nav.js" defer></script>
 <script src="/ref.js" defer></script>
 </body></html>
-`.replace(new RegExp(`<a href="/${p.slug}">`, "g"), `<a href="/${p.slug}" aria-current="page">`);
+`, `/${p.slug}`);
   writeFileSync(join(LANDING, `${p.slug}.html`), html);
   console.log(`${p.slug}.html`);
 }

@@ -17,7 +17,7 @@
     "account": "node --env-file-if-exists=.env --import tsx server/account.ts",
     "account:production": "NODE_ENV=production node --env-file-if-exists=.env build/server/account.js",
     "extension": "node scripts/pack-extension.mjs",
-    "landing": "node --import tsx scripts/build-landing-catalog.mjs && node scripts/build-landing-pages.mjs && node scripts/build-landing-jobs.mjs && node scripts/build-blog.mjs",
+    "landing": "node --import tsx scripts/build-landing-catalog.mjs && node scripts/build-landing-jobs.mjs && node scripts/build-blog.mjs",
     "blog": "node scripts/build-blog.mjs",
     "blog:publish": "node scripts/publish-blog.mjs"
   },
