@@ -124,7 +124,7 @@ export function configureOutreachRoutes(app: Express, store: Store, permit: (p: 
   // Emails: the review queue, the outbox and what was sent; replies and bounces.
   app.get("/api/outreach/messages", permit("read"), route((req, res) => messages(store, w(res), req.query)));
   app.put("/api/outreach/messages/:id", permit("call"), route((req, res) => editMessage(store, w(res), id(req), req.body ?? {})));
-  app.post("/api/outreach/messages/review", permit("call"), route((req, res) => approve(store, w(res), req.body?.ids, String(req.body?.action ?? ""))));
+  app.post("/api/outreach/messages/review", permit("call"), route((req, res) => approve(store, me(res), req.body?.ids, String(req.body?.action ?? ""))));
   app.get("/api/outreach/inbox", permit("read"), route((req, res) => inbox(store, w(res), req.query)));
   // "Run now": prepare and send what's due without waiting for the next pass.
   app.post(

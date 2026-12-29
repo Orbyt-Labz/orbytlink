@@ -1,3 +1,5 @@
+import { configureCrm, connectedCrms, pendingChanges } from "./crm.js";
+import { costLine, estimateRun } from "./workflow-cost.js";
 import { READ as SEO_READS } from "./seo/tools.js";
 import { billingSince, mayUse, pausedWork, requirePlan } from "./limits.js";
 import { billingEnabled } from "./plans.js";
@@ -307,6 +309,7 @@ export function createApp(
   configureOutreachRoutes(app, store, permit);
   configureSeoRoutes(app, store, services, permit);
   configureBilling(app, store, permit);
+  configureCrm(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(
@@ -328,6 +331,7 @@ export function createApp(
           .slice(0, 50),
         workflowEngine: { durable: durableReady() },
         ai: aiSummary(store, i.workspace),
+        approvals: { crm: pendingChanges(store, i.workspace), connected: connectedCrms(store, i.workspace).length > 0 },
         billing: { ...billingState(store, i.workspace), usable: mayUse(store, i.workspace), paused: pausedWork(store, i.workspace) },
         browser: { ...browserSummary(store), configured: browserConfigured(store, i.workspace), devices: deviceSummary(store, i.workspace) },
         // Only the server's operators see the admin portal link.
@@ -562,6 +566,13 @@ export function createApp(
     res.json({ ok: true });
   });
   // Running uses the same tools agents can call, so members (who can call tools) may run.
+  // What a run may cost, with the inputs filled in so far.
+  app.post("/api/workflows/:id/estimate", permit("call"), (req, res) => {
+    const wf = store.get(identity(res).workspace, "workflows", String(req.params.id));
+    if (!visibleTo(wf, identity(res))) throw Object.assign(new Error("Not found"), { status: 404 });
+    const e = estimateRun(store, identity(res), wf, req.body?.inputs || {});
+    res.json({ ...e, text: costLine(e) });
+  });
   app.post("/api/workflows/:id/run", permit("call"), async (req, res) => {
     const i = identity(res),
       wf = store.get(i.workspace, "workflows", String(req.params.id));

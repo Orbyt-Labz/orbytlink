@@ -166,6 +166,8 @@ export type Settings = {
   dailyLimit: number;
   window: Window;
   review: boolean;
+  // Its emails are approved by a person in OrbytLink, never by an agent.
+  personApproves?: boolean;
   trackOpens: boolean;
   unsubscribe: boolean;
   brief: string;
@@ -228,6 +230,11 @@ export function saveCampaign(store: Store, i: Identity, id: unknown, input: any)
     s.window = { start: w.start, end: w.end, days: days as number[], tz: String(w.tz) };
   }
   for (const k of ["review", "trackOpens", "unsubscribe"] as const) if (typeof v[k] === "boolean") s[k] = v[k];
+  if (typeof v.personApproves === "boolean" && (v.personApproves || i.authMethod !== "token")) s.personApproves = v.personApproves;
+  if (s.personApproves && !s.review) {
+    if (i.authMethod === "token") throw fail("A person approves this campaign's emails, so review stays on.", 403);
+    s.personApproves = false;
+  }
   if (typeof v.brief === "string") s.brief = v.brief.slice(0, 5000);
   if (typeof v.model === "string") s.model = v.model.slice(0, 120);
   const name = typeof input?.name === "string" && input.name.trim() ? input.name.trim().slice(0, 120) : c.name;
@@ -305,10 +312,16 @@ export function deleteCampaign(store: Store, i: Identity, id: unknown) {
 
 // Leads from lists (or by id) join the campaign; suppressed, bounced, unsubscribed and already
 // enrolled leads are skipped. The first email is due straight away (within the window).
-export function enroll(store: Store, i: Identity, id: unknown, input: { lists?: unknown; leads?: unknown }) {
+export function enroll(store: Store, i: Identity, id: unknown, input: { lists?: unknown; leads?: unknown; list?: unknown }) {
   const c = getCampaign(store, i.workspace, id);
   const w = i.workspace;
   const ids = new Set<number>();
+  // One list by name, as a workflow gives it.
+  if (str(input.list)) {
+    const l = store.db.prepare("SELECT id FROM ob_lists WHERE workspace=? AND (lower(name)=lower(?) OR CAST(id AS TEXT)=?) ORDER BY id DESC").get(w, str(input.list, 120), str(input.list)) as { id: number } | undefined;
+    if (!l) throw fail(`No lead list called "${str(input.list, 120)}".`, 404);
+    input = { ...input, lists: [...(Array.isArray(input.lists) ? input.lists : []), l.id] };
+  }
   for (const l of (Array.isArray(input.lists) ? input.lists : []).map(Number))
     for (const r of store.db.prepare("SELECT x.lead_id FROM ob_list_leads x JOIN ob_lists l ON l.id=x.list_id WHERE x.list_id=? AND l.workspace=?").all(l, w) as any[]) ids.add(r.lead_id);
   for (const l of (Array.isArray(input.leads) ? input.leads : []).map(Number)) ids.add(l);
@@ -400,12 +413,20 @@ export function editMessage(store: Store, w: string, id: unknown, input: { subje
   store.db.prepare("UPDATE ob_messages SET subject=?, body=? WHERE id=?").run(str(input.subject ?? m.subject, 300), body, m.id);
   return { ok: true };
 }
-export function approve(store: Store, w: string, ids: unknown, action: string) {
+// Some campaigns (those the ready-made workflows make) take approvals only from a person signed in to
+// OrbytLink, never from an agent, whatever it was told.
+const personOnly = (store: Store, campaignId: number) => {
+  const r = store.db.prepare("SELECT settings FROM ob_campaigns WHERE id=?").get(campaignId) as { settings: string } | undefined;
+  return !!r && !!JSON.parse(r.settings || "{}").personApproves;
+};
+export function approve(store: Store, i: Identity, ids: unknown, action: string) {
+  const w = i.workspace;
   const list = (Array.isArray(ids) ? ids : []).map(Number).filter(Boolean).slice(0, 1000);
   let n = 0;
   for (const id of list) {
     const m = store.db.prepare("SELECT * FROM ob_messages WHERE id=? AND workspace=?").get(id, w) as any;
     if (!m) continue;
+    if (action === "approve" && i.authMethod === "token" && personOnly(store, m.campaign_id)) throw fail("A person approves this campaign's emails, in OrbytLink → Outreach → Review.", 403);
     if (action === "approve" && ["draft", "failed"].includes(m.status)) n += Number(store.db.prepare("UPDATE ob_messages SET status='approved', error=NULL WHERE id=?").run(id).changes);
     if (action === "skip" && ["draft", "queued", "approved", "failed"].includes(m.status)) {
       // Skipping one email takes the lead out of the campaign (the follow-ups would make no sense).

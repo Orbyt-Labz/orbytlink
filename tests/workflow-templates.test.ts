@@ -25,7 +25,11 @@ async function connect(app: string, only?: string[]) {
 }
 const gatewayTools = async () => {
   const state = (await api("/api/state")).data;
-  return state.gatewayTools.map((t: any) => ({ name: t.name, def: state.connections.find((c: any) => c.id === t.connectionId).tools.find((x: any) => x.name === t.tool) }));
+  return [
+    ...state.gatewayTools.map((t: any) => ({ name: t.name, def: state.connections.find((c: any) => c.id === t.connectionId).tools.find((x: any) => x.name === t.tool) })),
+    // OrbytLink's own tools, as the editor lists them.
+    ...state.workflowStepTools.map((t: any) => ({ name: t.name, def: { inputSchema: { properties: Object.fromEntries(t.args.map((a: string) => [a, {}])) } } })),
+  ];
 };
 // What the editor sends when saving: the bound draft without its display-only hints.
 const toSave = (draft: any) => ({ ...draft, steps: draft.steps.map(({ hint: _hint, ...s }: any) => s) });

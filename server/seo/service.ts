@@ -12,7 +12,8 @@
 import { requirePlan } from "../limits.js";
 import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
-import { DAY, cleanDomain, dfs, fail, instantPrice, items, num, source, type Ctx } from "./dfs.js";
+import { DAY } from "./base.js";
+import { cleanDomain, dfs, fail, instantPrice, items, num, source, type Ctx } from "./dfs.js";
 import { LANGUAGES, LOCATIONS, languageName, locationName } from "./markets.js";
 import { initLocalTables } from "./local.js";
 
@@ -154,6 +155,16 @@ export function getProject(store: Store, w: string, id: unknown): Project {
   const r = store.db.prepare("SELECT * FROM seo_projects WHERE id=? AND workspace=? AND deleted_at IS NULL").get(Number(id) || 0, w);
   if (!r) throw fail("No such project.", 404);
   return projectOf(r);
+}
+// A project by its id, or by its site or name ("example.com"), as people write it in a workflow.
+export function projectRef(store: Store, w: string, ref: unknown): unknown {
+  const s = str(ref, 200);
+  if (!s || /^\d+$/.test(s)) return ref;
+  const domain = cleanDomain(s);
+  const all = store.db.prepare("SELECT id, name, domain FROM seo_projects WHERE workspace=? AND deleted_at IS NULL ORDER BY id").all(w) as { id: number; name: string; domain: string }[];
+  const hit = all.find((p) => p.domain === domain) ?? all.find((p) => p.name.toLowerCase() === s.toLowerCase());
+  if (!hit) throw fail(`No SEO project for "${s.slice(0, 80)}". Add the site in OrbytLink → SEO first.`, 404);
+  return hit.id;
 }
 export const marketLabel = (p: { location_code: number; language_code: string }) => `${locationName(p.location_code)} · ${languageName(p.language_code)}`;
 const market = (p: { location_code: number; language_code: string }) => ({ location: p.location_code, language: p.language_code, label: `${locationName(p.location_code)} · ${languageName(p.language_code)}` });

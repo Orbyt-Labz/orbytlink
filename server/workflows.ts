@@ -396,6 +396,7 @@ async function callStep(store: Store, services: ServiceAdapters, identity: Ident
   }
   // The gateway's own tools (SEO, outreach, docs, apps, AI …): the same path an agent's call takes.
   if (tool.startsWith("orbytlink__")) {
+    if (tool === "orbytlink__outreach" && args.action === "review_emails" && args.decision !== "skip") throw Object.assign(new Error("A workflow can't approve emails. A person does that in OrbytLink → Outreach → Review."), { safe: true });
     if (NOT_IN_WORKFLOWS.has(tool)) throw Object.assign(new Error(`${tool} can't be a workflow step.`), { safe: true });
     const r: any = await callGatewayTool(store, services, identity, tool, args);
     const text = textOf(r);

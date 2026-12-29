@@ -40,6 +40,7 @@ import {
   projectContext,
   setContext,
   CONTEXT_SECTIONS,
+  projectRef,
   PAGE_ROLES,
   lighthouseEach,
 } from "./service.js";
@@ -120,6 +121,7 @@ export async function seoAction(ctx: Ctx, action: string, a: Record<string, any>
   const w = identity.workspace;
   if (!(ACTIONS as readonly string[]).includes(action)) throw fail(`Unknown action. Use one of: ${ACTIONS.join(", ")}.`, 400);
   if (!READ.has(action) && !identity.permissions.includes("call")) throw fail("You can view SEO in this workspace but not change it or run research.", 403);
+  if (a.project !== undefined && a.project !== null) a = { ...a, project: projectRef(store, w, a.project) };
   const p = a.project;
   switch (action) {
     case "overview":

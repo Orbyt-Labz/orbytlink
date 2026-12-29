@@ -1,3 +1,4 @@
+import { playbooks } from "./playbooks.js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Store } from "./store.js";
@@ -148,7 +149,7 @@ function findBySource(store: Store, repo: string, skill: string) {
   const r = store.db.prepare(`SELECT ${COLUMNS} FROM library_skills WHERE origin='skills.sh' AND lower(repo)=lower(?) AND lower(skill)=lower(?)`).get(repo, skill);
   return r ? toSkill(r) : undefined;
 }
-const taken = (store: Store, id: string) => [...vendoredSkills, crispDocsSkill].some((v) => v.id === id) || !!store.db.prepare("SELECT 1 FROM library_skills WHERE id=?").get(id);
+const taken = (store: Store, id: string) => [...vendoredSkills, crispDocsSkill, ...playbooks].some((v) => v.id === id) || !!store.db.prepare("SELECT 1 FROM library_skills WHERE id=?").get(id);
 const sizeOf = (body: string, files: { content: string }[]) => Buffer.byteLength(body) + files.reduce((n, x) => n + Buffer.byteLength(x.content), 0);
 function insertFetched(store: Store, f: FetchedSkill, skill: string, installs: number | null, by: string, at = Date.now(), wantedId?: string) {
   const base = (wantedId && !taken(store, wantedId) && wantedId) || slug(f.name) || slug(skill) || "skill";

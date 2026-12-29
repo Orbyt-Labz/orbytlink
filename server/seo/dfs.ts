@@ -7,6 +7,7 @@
 // Calls run as the person using SEO, or for scheduled checks as the person who set them up.
 // Results are kept for a while (seo_cache), so asking the same question twice doesn't pay twice,
 // and what each call cost the workspace is recorded (seo_spend) to show what SEO has spent.
+import { DAY, fail, HOUR } from "./base.js";
 import { createHash } from "node:crypto";
 import type { Store, Row } from "../store.js";
 import type { Identity } from "../schema.js";
@@ -16,9 +17,7 @@ import { callInstant, instantConfigured, instantEndpoint } from "../instant.js";
 import { aiSummary, creditLink } from "../ai.js";
 import { askForAddresses, realAddresses } from "./addresses.js";
 
-export const fail = (message: string, status = 409) => Object.assign(new Error(message), { status, safe: true });
-export const HOUR = 3_600_000;
-export const DAY = 24 * HOUR;
+export { DAY, fail, HOUR };
 // Whole results come back to this code, never to an agent; DataForSEO pages stay well under this.
 const RESULT_LIMIT = 6_000_000;
 

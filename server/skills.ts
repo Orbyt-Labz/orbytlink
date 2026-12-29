@@ -1,8 +1,9 @@
 import { vendoredSkills as upstreamSkills } from "./skills-data.js";
 import { crispDocsSkill } from "./docs/skill.js";
+import { playbooks } from "./playbooks.js";
 
 // The bundled skills: copied from upstream repositories, plus OrbytLink's own.
-export const vendoredSkills = [...upstreamSkills, crispDocsSkill];
+export const vendoredSkills = [...upstreamSkills, crispDocsSkill, ...playbooks];
 import type { Store } from "./store.js";
 import { addToLibrary, libraryBody, libraryGet, libraryMany, type LibrarySkill, type Viewer } from "./library.js";
 
@@ -26,6 +27,11 @@ const installs: Record<string, string> = {
 };
 const meta: Record<string, { title: string; category: string }> = {
   "internal-comms": { title: "Internal comms", category: "Communication" },
+  "build-lead-list": { title: "Build a lead list", category: "Growth" },
+  "run-outreach-campaign": { title: "Run a campaign", category: "Growth" },
+  "sort-campaign-replies": { title: "Sort campaign replies", category: "Growth" },
+  "weekly-visibility-report": { title: "Weekly search and AI report", category: "Growth" },
+  "competitor-content-gap": { title: "Find a gap and brief the page", category: "Growth" },
   "crisp-docs": { title: "Crisp docs", category: "Writing & learning" },
   "frontend-design": { title: "Frontend design", category: "Design" },
   "discernment-nudge": { title: "Discernment check", category: "Thinking" },

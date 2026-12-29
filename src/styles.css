@@ -1574,3 +1574,4 @@ p.comment-quote { border-left-color: var(--input); }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .usage-from { display: block; font-size: 12px; }
 .plan-notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 12px 16px; border: 1px solid var(--input); border-radius: 8px; background: var(--secondary); font-size: 14px; }
+.cell-meta { display: block; font-size: 12px; color: var(--muted-foreground); }

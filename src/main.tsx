@@ -9,6 +9,7 @@ import React, {
   type ReactNode,
 } from "react";
 import {
+  ClipboardCheck,
   CreditCard,
   Activity,
   ArrowUpRight,
@@ -59,6 +60,7 @@ import { FlowDiagram, type Describe, type StepNote } from "./workflow-flow";
 import { argSource, describeSchedule, ResultView, RunFields, StepOptions, stepChanges, WorkflowSettings } from "./workflow-ui";
 import { AddedWorkflows, AddFromLink, InstallSettings, SharedWithYou, ShareWorkflow } from "./workflow-sharing-ui";
 import { PlanSettings } from "./plan-ui";
+import { ApprovalsPage } from "./approvals-ui";
 import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
@@ -84,6 +86,7 @@ const nav = [
   ["Catalog", LayoutGrid],
   ["Skills", BookOpen],
   ["Workflows", Workflow],
+  ["Approvals", ClipboardCheck],
   ["Docs", FileText],
   ["Apps", AppWindow],
   ["Connect agents", Zap],
@@ -762,7 +765,7 @@ export function App() {
           )}
         </div>
         <nav aria-label="Gateway navigation">
-          {nav.map(([name, Icon]) =>
+          {nav.filter(([name]) => name !== "Approvals" || s.approvals?.connected || s.approvals?.crm > 0 || title === "Approvals").map(([name, Icon]) =>
             name === "Apps" ? (
               // Apps is a group, not a page: it opens and closes the list of apps under it.
               <Fragment key={name}>
@@ -777,6 +780,7 @@ export function App() {
               <a key={name} href={`#${slug(name)}`} className={title === name ? "active" : ""} aria-current={title === name ? "page" : undefined} title={open ? undefined : name} aria-label={open ? undefined : name}>
                 <Icon size={16} />
                 {open && <span>{name}</span>}
+                {open && name === "Approvals" && s.approvals?.crm > 0 && <span className="count">{s.approvals.crm}</span>}
               </a>
             ),
           )}
@@ -811,6 +815,7 @@ export function App() {
                   Catalog: "Apps, tools and AI models, ready to connect.",
                   Skills: "Instructions your agents follow for specific tasks.",
                   Workflows: "Multi-step tasks across your apps, run in one go.",
+                  Approvals: "Changes your agents and workflows suggest. Nothing happens until you approve it.",
                   Docs: "Docs you and your agents write. Private until you share them.",
                   "Connect agents": "Connect Claude, Codex, Cursor and any other MCP client to every app in this gateway.",
                   Settings: "Workspace, team and account.",
@@ -940,6 +945,7 @@ export function App() {
               notify={setToast}
             />
           )}
+          {title === "Approvals" && <ApprovalsPage call={api} canDecide={s.identity.permissions.includes("call")} onChanged={() => void refresh()} />}
           {title === "Docs" && <DocsPage state={s} call={api} />}
           {appOfPage(page) && <AppView key={appOfPage(page)} id={appOfPage(page)} call={api} operator={!!apps.operator} onChanged={() => setAppsChanged((n) => n + 1)} />}
           {title === "Settings" && (
@@ -3648,13 +3654,15 @@ function WorkflowsPage({ state: s, busy, canConfigure, onEdit, onReviewFix, onTe
             const decides = t.steps.some((st) => st.judge);
             return (
               <button type="button" className="tpl-card" key={t.id} disabled={!canCreate} onClick={() => onTemplate(t)} aria-label={`Use template: ${t.name}`}>
-                <span className="tpl-top">
-                  <span className="template-marks">{templateLogos(t).map((l) => <BrandTile key={l} id={l} name={l} />)}</span>
-                </span>
+                {templateLogos(t).length > 0 && (
+                  <span className="tpl-top">
+                    <span className="template-marks">{templateLogos(t).map((l) => <BrandTile key={l} id={l} name={l} />)}</span>
+                  </span>
+                )}
                 <span className="tpl-name">{t.name}</span>
                 <span className="tpl-desc">{t.description}</span>
                 <span className="tpl-foot">
-                  <span>{missing.length > 0 ? `Needs ${missing.join(" and ")}` : `${t.steps.length} steps${decides ? " · includes a decision" : ""}`}</span>
+                  <span>{missing.length > 0 ? `Needs ${missing.join(" and ")}` : `${t.steps.length} ${t.steps.length === 1 ? "step" : "steps"}${decides ? " · includes a decision" : ""}`}</span>
                   <ArrowUpRight size={16} />
                 </span>
               </button>
@@ -4000,6 +4008,17 @@ function RunWorkflow({ workflow, onDone, runPath, initial }: { workflow: Data; o
       live = false;
     };
   }, [workflow.id, workflow.keepLastResult]);
+  // What this run may cost, kept up to date as the inputs are filled in.
+  const [cost, setCost] = useState("");
+  useEffect(() => {
+    if (runPath || !workflow.id) return;
+    let live = true;
+    const timer = setTimeout(() => void api(`/workflows/${workflow.id}/estimate`, { inputs: values }).then((r) => live && setCost(r.text), () => undefined), 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [workflow.id, JSON.stringify(values)]);
   const shown = result || kept;
   return (
     <form
@@ -4022,6 +4041,7 @@ function RunWorkflow({ workflow, onDone, runPath, initial }: { workflow: Data; o
       {!workflow.enabled && <div className="info-row"><LockKeyhole size={17} /><p>Draft. Run it here to test it.</p></div>}
       {workflow.description && <p className="muted">{workflow.description}</p>}
       <RunFields workflow={workflow} values={values} setValues={setValues} />
+      {cost && !result && <p className="muted">{cost}</p>}
       {error && <div className="error">{error}</div>}
       {result && (
         <div className="run-result">

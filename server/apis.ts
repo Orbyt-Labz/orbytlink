@@ -243,10 +243,11 @@ export const requestSchema = z.object({
 
 export type ApiResponse = { status: number; ok: boolean; ms: number; contentType: string; body: unknown; truncated: boolean };
 
-export async function apiCall(store: Store, workspace: string, api: Row, input: unknown): Promise<ApiResponse> {
+export async function apiCall(store: Store, workspace: string, api: Row, input: unknown, opts: { write?: boolean } = {}): Promise<ApiResponse> {
   const req = requestSchema.parse(input);
   if (!api.enabled) throw Object.assign(new Error(`${api.name} is turned off.`), { status: 409 });
-  if (!allowedMethods(api).includes(req.method))
+  // `write` is for changes a person just approved (crm.ts); everyone else is held to the API's setting.
+  if (!opts.write && !allowedMethods(api).includes(req.method))
     throw Object.assign(new Error(`${api.name} allows read requests only (GET, HEAD). An admin can allow writes.`), { status: 403 });
   // A social account renews its sign-in first, and may always reach its platform's API host.
   if (api.channel) await freshChannel(store, workspace, api);

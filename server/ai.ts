@@ -21,6 +21,13 @@ const month = (d = new Date()) => d.toISOString().slice(0, 7);
 const row = (store: Store, w: string, kind: string, id: string) => store.list(w, kind).find((r) => r.id === id);
 export const usd = (micro: number) => micro / 1_000_000;
 // Where an admin adds credit: Settings → AI credit in the console.
+// A model's price in USD per million tokens, for estimates; null when it isn't offered.
+export function priceMicro(store: Store, model: string) {
+  const item = getItem(store, model);
+  if (!item) return null;
+  const p = priceOf(store, item.id);
+  return { input: p.input ?? 0, output: p.output ?? 0 };
+}
 export const creditLink = () => `${(process.env.APP_ORIGIN || "http://127.0.0.1:3100").replace(/\/+$/, "")}/#credit`;
 
 export function aiSummary(store: Store, w: string) {

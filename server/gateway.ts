@@ -1,3 +1,5 @@
+import { costLine, estimateRun } from "./workflow-cost.js";
+import { callCrmTool, crmTools } from "./crm.js";
 import { limitMessage, mayUse } from "./limits.js";
 import { checkService, chargeService } from "./service-charges.js";
 import { API_CALL, MCP_CALL } from "./catalog.js";
@@ -291,7 +293,7 @@ async function handleCall(store: Store, services: ServiceAdapters, identity: Ide
 // remembered briefly (capture.ts), so a task can be saved as a workflow from the calls that really
 // happened; a task done the same way three times is pointed out to the agent once.
 // The gateway's own tools that do work (SEO, outreach, docs) are recorded too: workflows can call them.
-const recorded = (name: string) => !name.startsWith("orbytlink__") || [API_REQUEST_TOOL, AI_TOOL, BROWSER_TOOL, SCRAPE_TOOL, MAPS_TOOL, INSTANT_CALL].includes(name) || /^orbytlink__(seo|outreach|doc_(create|edit|share|comment))$/.test(name);
+const recorded = (name: string) => !name.startsWith("orbytlink__") || [API_REQUEST_TOOL, AI_TOOL, BROWSER_TOOL, SCRAPE_TOOL, MAPS_TOOL, INSTANT_CALL].includes(name) || /^orbytlink__(seo|outreach|crm|doc_(create|edit|share|comment))$/.test(name);
 async function callTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   if (!mayUse(store, identity.workspace)) return toolText(limitMessage(), true);
   const result: any = await runTool(store, services, identity, name, args);
@@ -676,6 +678,7 @@ function ownTools(store: Store, w: string, identity: Identity) {
   tools.push(connectTool);
   tools.push(...functionTools(store, identity));
   tools.push(...docTools(identity));
+  tools.push(...crmTools(identity));
   tools.push(...codeAppTools(identity));
   tools.push(...outreachTools(identity));
   tools.push(...seoTools(identity));
@@ -891,7 +894,7 @@ function ownTools(store: Store, w: string, identity: Identity) {
     tools.push({
       name,
       title: `Workflow · ${workflow.name}`,
-      description: [install ? "[Shared workflow, runs with your apps]" : `[Workflow, ${workflow.steps.length} steps]`, workflow.description].filter(Boolean).join(" ").slice(0, 1024),
+      description: [install ? "[Shared workflow, runs with your apps]" : `[Workflow, ${workflow.steps.length} steps]`, workflow.description, install ? "" : costLine(estimateRun(store, identity, workflow))].filter(Boolean).join(" ").slice(0, 1024),
       inputSchema: install ? { ...workflowInputSchema(workflow), required: workflowInputSchema(workflow).required.filter((n: string) => !install.defaults?.[n]) } : workflowInputSchema(workflow),
     });
   return tools;
@@ -931,7 +934,7 @@ function fallbackText(workflow: Row, outcome: RunOutcome) {
 async function callOwnTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
   const w = identity.workspace;
   if (name === "orbytlink__find_skills") return findSkills(store, identity, args);
-  const appResult = (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args)) ?? (await callCodeAppTool(store, services, identity, name, args)) ?? (await callOutreachTool(store, identity, name, args)) ?? (await callSeoTool(store, services, identity, name, args));
+  const appResult = (await callFunctionTool(store, identity, name, args)) ?? (await callDocTool(store, identity, name, args)) ?? (await callCodeAppTool(store, services, identity, name, args)) ?? (await callOutreachTool(store, identity, name, args)) ?? (await callCrmTool(store, identity, name, args)) ?? (await callSeoTool(store, services, identity, name, args));
   if (appResult) return appResult;
   if (name === ANALYTICS_TOOL) {
     const accounts = analyticsAccounts(enabledApis(store, w));
