@@ -1,3 +1,4 @@
+import { userActivity } from "./activity.js";
 import { stepCounts } from "./steps.js";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import type { Store } from "./store.js";
@@ -332,6 +333,8 @@ export function configureAdmin(app: Express, store: Store) {
   const fail = (res: Response, error: unknown) => res.status((error as any)?.status && (error as any).status < 500 ? (error as any).status : 400).json({ error: (error as Error).message });
   const r = express.Router();
   r.use(guard);
+
+  r.get("/users", (req, res) => res.json(userActivity(store, Math.min(365, Math.max(1, Number(req.query.days) || 30)))));
 
   r.get("/overview", (req, res) => res.json(overview(store, Math.min(365, Math.max(1, Number(req.query.days) || 30)))));
 

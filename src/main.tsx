@@ -97,6 +97,11 @@ const nav = [
 ] as const;
 const slug = (s: string) => s.toLowerCase().replace(/ /g, "-");
 const mcpUrl = () => `${location.origin}/mcp`;
+// Whether someone is using this tab, not just leaving it open: it refreshes itself either way, and
+// only use counts as activity (server/activity.ts).
+let usedAt = Date.now();
+for (const event of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) window.addEventListener(event, () => (usedAt = Date.now()), { passive: true, capture: true });
+const inUse = () => document.visibilityState === "visible" && Date.now() - usedAt < 60_000;
 export async function api(
   path: string,
   body?: unknown,
@@ -104,7 +109,7 @@ export async function api(
 ) {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(inUse() ? { "X-In-Use": "1" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();

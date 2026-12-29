@@ -1,3 +1,4 @@
+import { initActivity, recordActivity } from "./activity.js";
 import { initSteps } from "./steps.js";
 import { configureFirstRun, firstRun } from "./first-run.js";
 import { configureCrm, connectedCrms, pendingChanges } from "./crm.js";
@@ -272,6 +273,11 @@ export function createApp(
       res.locals.identity = authenticated;
       const i = res.locals.identity as Identity;
       store.seed(i.workspace);
+      // An open tab asks for news every few seconds, so the console says when a person is using it.
+      if (i.authMethod === "token") {
+        const calls = (Array.isArray(req.body) ? req.body : [req.body]).filter((m: any) => m?.method === "tools/call").length;
+        recordActivity(store, i, "agent", calls);
+      } else if (req.method !== "GET" || req.headers["x-in-use"]) recordActivity(store, i, "app", req.method === "GET" ? 0 : 1);
       next();
     } catch (e) {
       // Tell MCP clients where to sign in (RFC 9728); a rejected token is reported as invalid.
@@ -285,6 +291,8 @@ export function createApp(
   });
   app.post("/api/oauth/requests/:id", mcpOAuth.answer);
   configureOrgs(app, store);
+  // After the accounts table exists: it fills in earlier days per account.
+  initActivity(store);
   // The operator's admin portal (/admin); a 404 to everyone else.
   configureAdmin(app, store);
   const identity = (res: Response) => res.locals.identity as Identity;

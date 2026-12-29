@@ -2,12 +2,13 @@
 // costs and margins, workspace credit, and a log of every change. Loaded only for operators; the
 // server answers 404 to anyone else, so this file holds no secrets and no authority of its own.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Building, ChartLine, ChevronDown, Download, LoaderCircle, Menu, PanelLeft, RefreshCw, ScrollText, Server, Tag, Upload, X, Activity, Workflow } from "./icons";
+import { ArrowLeft, Building, ChartLine, ChevronDown, Download, LoaderCircle, Menu, PanelLeft, RefreshCw, ScrollText, Server, Tag, Upload, X, Activity, Users, Workflow } from "./icons";
 import { api, Empty, Modal, OrbitLogo, Toolbar } from "./main";
 
 type Data = Record<string, any>;
 const SECTIONS = [
   ["Overview", ChartLine, "Revenue, provider cost and margin from every paid call."],
+  ["Users", Users, "Who uses OrbytLink, how often, and what they come back for."],
   ["Pricing", Tag, "What everything sells for: AI models, services and Instant tools."],
   ["Providers", Server, "Balances at each provider, model lists, and how calls are routed."],
   ["Workspaces", Building, "Credit and spend for every workspace."],
@@ -133,6 +134,7 @@ export function AdminApp({ state: s }: { state: Data }) {
         </header>
         <main className="workspace-main">
           {section === "Overview" && <OverviewPage subtitle={subtitle} />}
+          {section === "Users" && <UsersPage subtitle={subtitle} />}
           {section === "Pricing" && <PricingPage subtitle={subtitle} notify={setToast} />}
           {section === "Providers" && <ProvidersPage subtitle={subtitle} notify={setToast} />}
           {section === "Workspaces" && <WorkspacesPage subtitle={subtitle} notify={setToast} />}
@@ -235,6 +237,88 @@ function SignupsPanel({ signups, days }: { signups: Data; days: number }) {
         {table("Signups by landing page", "Page", signups.byPage)}
       </div>
       {table("Signups by channel", "Channel", signups.byChannel)}
+    </>
+  );
+}
+// ── Users ────────────────────────────────────────────────────────────────────
+// Counts from server/activity.ts. Days are UTC.
+const ago = (at: number | null) => {
+  if (!at) return "Never";
+  const m = Math.floor((Date.now() - at) / 60_000);
+  return m < 5 ? "Now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
+};
+const count = (v: number) => Number(v).toLocaleString();
+function UsersPage({ subtitle }: { subtitle: string }) {
+  const [days, setDays] = useState(30);
+  const [q, setQ] = useState("");
+  const { data, error } = useLoad<Data>(`/admin/users?days=${days}`);
+  const t = data?.totals;
+  const users = (data?.users ?? []).filter((u: Data) => `${u.name} ${u.email} ${u.source}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const table = (title: string, head: string[], rows: ReactNode[][], empty: string) => (
+    <section className="panel">
+      <div className="section-heading"><h2>{title}</h2><span className="count">{rows.length}</span></div>
+      {rows.length ? (
+        <div className="table-scroll">
+          <table>
+            <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{j ? c : <strong className="admin-key">{c}</strong>}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ) : <Empty icon={ChartLine} title="Nothing in this period">{empty}</Empty>}
+    </section>
+  );
+  return (
+    <>
+      <Heading title="Users" subtitle={subtitle}>
+        <div className="segmented" role="group" aria-label="Period">
+          {[7, 30, 90].map((d) => <button key={d} className={days === d ? "active" : ""} onClick={() => setDays(d)}>{d} days</button>)}
+        </div>
+      </Heading>
+      <ErrorRow message={error} />
+      {!data ? <section className="panel"><Loading /></section> : (
+        <>
+          <section className="panel admin-stats admin-stats-4">
+            <Stat label="Users" value={count(t.users)} note={`${count(t.joined)} joined in ${days} days`} />
+            <Stat label="Active today" value={count(t.day)} note={`${count(t.now)} in the last 5 minutes`} />
+            <Stat label="Active, 7 days" value={count(t.week)} note="people" />
+            <Stat label="Active, 30 days" value={count(t.month)} note="people" />
+            <Stat label="Console sessions" value={count(t.appSessions)} note={`in ${days} days`} />
+            <Stat label="Agent sessions" value={count(t.agentSessions)} note={`in ${days} days`} />
+            <Stat label="Agent tool calls" value={count(t.toolCalls)} note={`in ${days} days`} />
+            <Stat label="Calls per session" value={t.agentSessions ? (t.toolCalls / t.agentSessions).toFixed(1) : "—"} note="agents, on average" />
+          </section>
+          <p className="muted">A session ends after 30 minutes without use. Before {new Date(data.since).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}, figures are estimated from the activity log and are likely low.</p>
+          <Toolbar search={q} setSearch={setQ} placeholder="Search by name, email or source…" count={`${users.length} user${users.length === 1 ? "" : "s"}`} />
+          <section className="panel">
+            {users.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th>User</th><th>Last active</th><th>Days active</th><th>Console sessions</th><th>Agent sessions</th><th>Tool calls</th><th>Agents</th><th>Joined</th></tr></thead>
+                  <tbody>
+                    {users.map((u: Data) => (
+                      <tr key={u.id}>
+                        <td><strong>{u.name}</strong><small>{u.email}{u.disabled ? " · disabled" : ""}</small></td>
+                        <td>{ago(u.lastSeen)}</td>
+                        <td>{count(u.activeDays)}</td>
+                        <td>{count(u.appSessions)}</td>
+                        <td>{count(u.agentSessions)}</td>
+                        <td>{count(u.toolCalls)}</td>
+                        <td>{count(u.agents)}</td>
+                        <td>{new Date(u.joined).toISOString().slice(0, 10)}<small>{u.source}</small></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <Empty icon={Users} title="No users match">Try another name or email.</Empty>}
+          </section>
+          {table("Activity by day", ["Day", "Active users", "Console sessions", "Agent sessions", "Tool calls"], data.byDay.map((d: Data) => [d.day, count(d.users), count(d.appSessions), count(d.agentSessions), count(d.toolCalls)]), "Days with activity appear here.")}
+          <div className="admin-grid">
+            {table("Coming back", ["Joined in week of", "Joined", "After 1 day", "After 7 days"], data.returned.map((r: Data) => [r.week, count(r.joined), count(r.day1), count(r.day7)]), "New accounts appear here.")}
+            {table("Most used apps", ["App", "Calls", "Users", "Failed"], data.apps.map((a: Data) => [a.app, count(a.calls), count(a.users), count(a.failed)]), "Calls to connected apps appear here.")}
+          </div>
+        </>
+      )}
     </>
   );
 }
