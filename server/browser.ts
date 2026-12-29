@@ -4,7 +4,8 @@ import { lookup } from "node:dns/promises";
 import { z } from "zod";
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
-import { addBalance, addMonth, aiSummary, creditLink, decide, usd, type DecisionAnswer, type DecisionQuestion } from "./ai.js";
+import { give, take, type Hold } from "./credit.js";
+import { addMonth, aiSummary, creditLink, decide, usd, type DecisionAnswer, type DecisionQuestion } from "./ai.js";
 import { hostAllowed, isPublicAddress } from "./adapters.js";
 import { BROWSER_STEP, decisionModels, liveRoutes, priceOf } from "./catalog.js";
 import { recordCall } from "./ledger.js";
@@ -266,7 +267,7 @@ export async function browse(store: Store, identity: Identity, input: unknown, v
   let driver: Driver | undefined;
   let first: PageState | undefined;
   let fee = 0;
-  let hold = 0;
+  let hold: Hold | undefined;
   if (device) {
     const start = localPage(req.url);
     reserve(0);
@@ -283,16 +284,16 @@ export async function browse(store: Store, identity: Identity, input: unknown, v
     if (!scraperConfigured()) throw fail("The browser is not switched on for this OrbytLink server yet.");
     const start = await publicPage(req.url);
     fee = perStep(store);
-    hold = reserve(fee);
+    const held = reserve(fee);
     const d = serverDriver();
-    addBalance(store, w, -hold);
-    addMonth(store, w, hold);
+    hold = take(store, w, held);
+    addMonth(store, w, held);
     try {
       first = await d.open(start.href);
       driver = d;
     } catch (error) {
-      addBalance(store, w, hold);
-      addMonth(store, w, -hold);
+      give(store, hold, 0);
+      addMonth(store, w, -held);
       throw error;
     }
   }
@@ -365,13 +366,14 @@ export async function browse(store: Store, identity: Identity, input: unknown, v
   } finally {
     await run.close();
     const charged = steps * fee;
+    let included = 0;
     if (hold) {
-      addBalance(store, w, hold - charged);
-      addMonth(store, w, charged - hold);
+      included = give(store, hold, charged);
+      addMonth(store, w, charged - hold.micro);
     }
     if (steps && fee) {
       const unit = stepCost(store);
-      recordCall(store, { workspace: w, user: identity.user, via, item: BROWSER_STEP, kind: "service", source: "orbytlink", ref: "browser-step", status: "ok", unitsIn: steps, costMicro: unit === null ? null : unit * steps, costBasis: "computed", chargedMicro: charged });
+      recordCall(store, { workspace: w, user: identity.user, via, item: BROWSER_STEP, kind: "service", source: "orbytlink", ref: "browser-step", status: "ok", unitsIn: steps, costMicro: unit === null ? null : unit * steps, costBasis: "computed", chargedMicro: charged, includedMicro: included });
     }
   }
 }

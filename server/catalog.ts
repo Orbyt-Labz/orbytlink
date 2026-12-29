@@ -289,6 +289,7 @@ function migrate(store: Store) {
   const has = (table: string, column: string) => (store.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
   if (!has("catalog_items", "list_in")) store.db.exec("ALTER TABLE catalog_items ADD COLUMN list_in REAL; ALTER TABLE catalog_items ADD COLUMN list_out REAL;");
   if (!has("catalog_routes", "auth_header")) store.db.exec("ALTER TABLE catalog_routes ADD COLUMN auth_header TEXT;");
+  if (!has("usage_calls", "included_micro")) store.db.exec("ALTER TABLE usage_calls ADD COLUMN included_micro INTEGER NOT NULL DEFAULT 0;");
   if (!has("usage_calls", "latency_ms")) store.db.exec("ALTER TABLE usage_calls ADD COLUMN latency_ms INTEGER;");
   // The protocol list grew (media models). SQLite can't change a CHECK, so the table is rebuilt once.
   const routesSql = (store.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='catalog_routes'").get() as { sql: string } | undefined)?.sql || "";

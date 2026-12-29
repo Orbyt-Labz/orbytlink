@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Store, Row } from "./store.js";
 import type { Identity } from "./schema.js";
-import { addBalance, addMonth, aiSummary, creditLink, usd } from "./ai.js";
+import { aiSummary, creditLink, hold, settle, usd } from "./ai.js";
 import { clean, cleanEnvelope, safeFail as fail, scrub, slugify, type Route, type Upstream } from "./instant/upstream.js";
 import { sources } from "./instant/sources.js";
 import { recordCall } from "./ledger.js";
@@ -432,9 +432,9 @@ export async function callInstant(store: Store, identity: Identity, input: unkno
     .sort((x, y) => x.cost - y.cost);
   if (!plan.length) throw fail("This tool is briefly unavailable. No credit was used; try again later or pick another tool.", 503);
 
-  addBalance(store, w, -quote);
-  addMonth(store, w, quote);
+  const reserved = hold(store, w, quote);
   let charged = 0;
+  let call: number | undefined;
   try {
     for (const { r } of plan) {
       const source = byId.get(r.upstream)!;
@@ -461,13 +461,12 @@ export async function callInstant(store: Store, identity: Identity, input: unkno
       charged = t.best && out.costMicro > 0 && !operatorQuotes(store).has(t.id) ? Math.min(quote, microUp(out.costMicro * (1 + instantMarkup() / 100))) : quote;
       store.audit(w, identity.user, "instant.call", `${t.id} · ${out.status} · $${usd(charged).toFixed(6)}`);
       // Both sides of the sale in the ledger: what the source charged OrbytLink, and what the workspace paid.
-      recordCall(store, { workspace: w, user: identity.user, via, item: `instant:${t.id}`, kind: "instant", source: source.id, ref: r.ref, status: "ok", unitsIn: 1, costMicro: out.costMicro, costBasis: "reported", chargedMicro: charged });
+      call = recordCall(store, { workspace: w, user: identity.user, via, item: `instant:${t.id}`, kind: "instant", source: source.id, ref: r.ref, status: "ok", unitsIn: 1, costMicro: out.costMicro, costBasis: "reported", chargedMicro: charged });
       return { id: t.id, status: out.status, costUsd: usd(charged), ...(out.servedBy && !route.best ? {} : out.servedBy ? { servedBy: out.servedBy } : {}), ...(out.pending ? { pending: true } : {}), result: out.verbatim ? (out.json === undefined ? out.text : cleanEnvelope(out.json)) : out.json === undefined ? scrub(out.text) : clean(out.json) };
     }
     throw fail("This tool is briefly unavailable. No credit was used; try again later or pick another tool.", 503);
   } finally {
-    addBalance(store, w, quote - charged);
-    addMonth(store, w, charged - quote);
+    settle(store, reserved, charged, call);
   }
 }
 export type { Row };

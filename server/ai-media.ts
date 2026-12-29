@@ -38,8 +38,9 @@ async function paid<T>(
   const scaled = (u: { unitsIn: number; unitsOut: number }) => ({ inTokens: u.unitsIn * unitScale(item.unit_in), outTokens: u.unitsOut * unitScale(item.unit_out) });
   const routes = routesFor(store, item.id, item.name, MEDIA[kind].protocol, scaled(estimate));
   const held = Math.max(1, microFor(item, price, estimate));
-  hold(store, w, held);
+  const reserved = hold(store, w, held);
   let charged = 0;
+  let paid: number | undefined;
   let served: LiveRoute | undefined;
   const note = (f: { route: LiveRoute; latencyMs: number; note: string }) =>
     recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind, source: f.route.source, ref: f.route.ref, status: "failed", chargedMicro: 0, latencyMs: f.latencyMs, note: f.note });
@@ -56,7 +57,7 @@ async function paid<T>(
     const used = { unitsIn: out.unitsIn, unitsOut: out.unitsOut };
     charged = out.exact ? Math.max(1, microFor(item, price, used)) : held;
     const s = scaled(used);
-    recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind, source: route.source, ref: route.ref, status: "ok", unitsIn: used.unitsIn, unitsOut: used.unitsOut, ...costOf(body, route, s.inTokens, s.outTokens), chargedMicro: charged, latencyMs });
+    paid = recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind, source: route.source, ref: route.ref, status: "ok", unitsIn: used.unitsIn, unitsOut: used.unitsOut, ...costOf(body, route, s.inTokens, s.outTokens), chargedMicro: charged, latencyMs });
     return { ...out.result, model: item.id, costMicro: charged };
   } catch (error) {
     const e = error as any;
@@ -66,7 +67,7 @@ async function paid<T>(
     if (e?.safe) throw e;
     throw fail(e?.name === "TimeoutError" ? "The model took too long. No credit was used." : "The model could not be reached. No credit was used.", 502);
   } finally {
-    settle(store, w, held, charged);
+    settle(store, reserved, charged, paid);
   }
 }
 

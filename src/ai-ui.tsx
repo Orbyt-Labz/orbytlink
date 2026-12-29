@@ -296,11 +296,17 @@ export function AiCredit({ call, canConfigure, onSaved }: { call: Call; canConfi
         <h3>AI credit</h3>
         <div className="wf-stats ai-stats">
           <div className="wf-stat"><small>Balance</small><strong>{dollars(data.balance)}</strong></div>
+          {data.includedUntil && (
+            <>
+              <div className="wf-stat"><small>Included, until {new Date(data.includedUntil).toLocaleDateString()}</small><strong>{dollars(data.included)}</strong></div>
+              <div className="wf-stat"><small>Purchased, doesn’t expire</small><strong>{dollars(data.purchased)}</strong></div>
+            </>
+          )}
           <div className="wf-stat"><small>Spent this month</small><strong>{dollars(data.monthSpent)}</strong></div>
           <div className="wf-stat"><small>Monthly limit</small><strong>{data.monthlyLimit === null ? "None" : dollars(data.monthlyLimit)}</strong></div>
         </div>
         <p className="muted ai-note">
-          {data.configured ? "Pays for AI models and paid tools." : "AI models are not switched on for this OrbytLink server yet."}
+          {data.configured ? `Pays for AI models and paid tools.${data.includedUntil ? " Included credit is spent first and renews with your plan; what’s left of it doesn’t carry over." : ""}` : "AI models are not switched on for this OrbytLink server yet."}
         </p>
       </section>
       <BuyCredit call={call} canConfigure={canConfigure} onPaid={() => { void load(); onSaved(); }} />
@@ -347,7 +353,7 @@ export function AiCredit({ call, canConfigure, onSaved }: { call: Call; canConfi
                   <tr key={u.id}>
                     <td>{u.kind === "service" ? u.name : <code>{u.model}</code>}</td>
                     <td className="muted">{u.inputTokens.toLocaleString("en-US")} in · {u.outputTokens.toLocaleString("en-US")} out</td>
-                    <td>{dollars(u.micro, 6)}</td>
+                    <td>{dollars(u.micro, 6)}{u.includedMicro > 0 && <small className="muted usage-from">{u.includedMicro >= u.micro ? "included credit" : `${dollars(u.includedMicro, 6)} included, ${dollars(u.micro - u.includedMicro, 6)} purchased`}</small>}</td>
                     <td className="muted">{({ agent: "Agent", workflow: "Workflow", console: "Console" } as Data)[u.via]} · {u.user}</td>
                     <td className="muted">{new Date(u.createdAt).toLocaleString()}</td>
                   </tr>

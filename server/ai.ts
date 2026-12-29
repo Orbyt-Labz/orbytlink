@@ -3,7 +3,8 @@ import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
 import { anyLive, catalogUpdatedAt, getItem, markupPercent, priceOf, type Protocol } from "./catalog.js";
 import { noteAnswered, noteRateLimited, plan, type Candidate } from "./routing.js";
-import { recordCall, reportedCost } from "./ledger.js";
+import { paidFrom, recordCall, reportedCost } from "./ledger.js";
+import { addPurchased, creditOf, give, take, type Hold } from "./credit.js";
 export { BAKED_MARKUP_PERCENT, markupPercent } from "./catalog.js";
 
 // AI models, resold. What is sold, how each model is called and what it costs are rows in the catalog
@@ -24,18 +25,19 @@ export const creditLink = () => `${(process.env.APP_ORIGIN || "http://127.0.0.1:
 
 export function aiSummary(store: Store, w: string) {
   const settings: Record<string, any> = row(store, w, "ai_settings", "settings") || {};
+  const credit = creditOf(store, w);
   return {
     configured: aiConfigured(store),
     enabled: settings.enabled !== false,
-    balance: row(store, w, "ai_credits", "balance")?.micro || 0,
+    // What can be spent now: the plan's credit for this month plus purchased credit (credit.ts).
+    balance: credit.included + credit.purchased,
+    ...credit,
     monthSpent: row(store, w, "ai_months", month())?.micro || 0,
     monthlyLimit: settings.monthlyLimit ?? null,
     pricesAsOf: catalogUpdatedAt(store),
     markupPercent: markupPercent(),
   };
 }
-export const addBalance = (store: Store, w: string, micro: number) =>
-  store.put(w, "ai_credits", { id: "balance", micro: (row(store, w, "ai_credits", "balance")?.micro || 0) + micro });
 export const addMonth = (store: Store, w: string, micro: number) => {
   const id = month();
   store.put(w, "ai_months", { id, micro: Math.max(0, (row(store, w, "ai_months", id)?.micro || 0) + micro) });
@@ -44,7 +46,7 @@ export const addMonth = (store: Store, w: string, micro: number) => {
 // Credits come from the operator for now (npm run account -- credits); payments are not built yet.
 export function grantCredits(store: Store, w: string, micro: number, by: string, note = "") {
   if (!Number.isInteger(micro) || micro === 0 || Math.abs(micro) > 100_000 * 1_000_000) throw new Error("Give an amount in USD, at most 100,000");
-  addBalance(store, w, micro);
+  addPurchased(store, w, micro);
   store.put(w, "ai_ledger", { type: micro > 0 ? "credit" : "debit", micro, by, note, createdAt: new Date().toISOString() });
   store.audit(w, by, "ai.credits", `${micro > 0 ? "+" : ""}${usd(micro).toFixed(2)} USD`);
   return aiSummary(store, w);
@@ -93,17 +95,18 @@ export type Via = "agent" | "workflow" | "console" | "browser";
 export type LiveRoute = Candidate;
 
 // Hold the most a call can cost, before any await, so concurrent calls can't spend credit twice.
-export function hold(store: Store, w: string, micro: number) {
+export function hold(store: Store, w: string, micro: number): Hold {
   const s = aiSummary(store, w);
   if (!s.enabled) throw fail("An admin has turned AI models off for this workspace.");
   if (s.balance < micro) throw fail(`Not enough AI credit: this call can cost up to $${usd(micro).toFixed(4)} and the balance is $${usd(s.balance).toFixed(4)}. An admin can add credit at ${creditLink()}.`, 402);
   if (s.monthlyLimit !== null && s.monthSpent + micro > s.monthlyLimit) throw fail(`This call would pass the workspace's monthly AI limit of $${usd(s.monthlyLimit).toFixed(2)}.`, 402);
-  addBalance(store, w, -micro);
   addMonth(store, w, micro);
+  return take(store, w, micro);
 }
-export function settle(store: Store, w: string, held: number, charged: number) {
-  addBalance(store, w, held - charged);
-  addMonth(store, w, charged - held);
+// `call` is the ledger row of the call, which then shows how much of it the plan's credit paid.
+export function settle(store: Store, held: Hold, charged: number, call?: number) {
+  paidFrom(store, call, give(store, held, charged));
+  addMonth(store, held.w, charged - held.micro);
 }
 // The providers for this call, in the order routing.ts ranks them (credit, then manual, cost, speed,
 // reliability). With none able to take it, the reasons go to the server log, not to the workspace.
@@ -167,8 +170,9 @@ export async function generate(store: Store, identity: Identity, input: unknown,
   const estimatedInput = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 3) + 16 * messages.length;
   const routes = routesFor(store, item.id, item.name, "openai-chat", { inTokens: estimatedInput, outTokens: req.maxTokens });
   const held = Math.max(1, Math.ceil(estimatedInput * inPrice + req.maxTokens * outPrice));
-  hold(store, w, held);
+  const reserved = hold(store, w, held);
   let charged = 0;
+  let call: number | undefined;
   let served: LiveRoute | undefined;
   try {
     const { r, route, latencyMs, failed } = await callRoutes(routes, (ref) => ({ model: ref, messages, max_tokens: req.maxTokens, ...(req.temperature !== undefined ? { temperature: req.temperature } : {}), ...(req.json ? { response_format: { type: "json_object" } } : {}) }), 90_000);
@@ -183,7 +187,7 @@ export async function generate(store: Store, identity: Identity, input: unknown,
       outputTokens = Math.max(Number(body?.usage?.completion_tokens) || 0, (Number(body?.usage?.total_tokens) || 0) - inputTokens);
     // Without token counts the hold stands as the charge, so usage is never undercounted.
     charged = body?.usage ? Math.max(1, Math.ceil(inputTokens * inPrice + outputTokens * outPrice)) : held;
-    recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind: "chat", source: route.source, ref: route.ref, status: "ok", unitsIn: inputTokens, unitsOut: outputTokens, ...costOf(body, route, inputTokens, outputTokens), chargedMicro: charged, latencyMs });
+    call = recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind: "chat", source: route.source, ref: route.ref, status: "ok", unitsIn: inputTokens, unitsOut: outputTokens, ...costOf(body, route, inputTokens, outputTokens), chargedMicro: charged, latencyMs });
     return { text, model: req.model, inputTokens, outputTokens, costMicro: charged };
   } catch (error) {
     const e = error as any;
@@ -194,7 +198,7 @@ export async function generate(store: Store, identity: Identity, input: unknown,
     if (e?.safe) throw e;
     throw fail(e?.name === "TimeoutError" ? "The model took longer than 90 seconds. No credit was used." : "The model could not be reached. No credit was used.", 502);
   } finally {
-    settle(store, w, held, charged);
+    settle(store, reserved, charged, call);
   }
 }
 
@@ -216,8 +220,9 @@ export async function decide(store: Store, identity: Identity, req: { model: str
   const estimatedInput = Math.ceil((JSON.stringify(req.questions).length + req.input.length) / 3);
   const routes = routesFor(store, item.id, item.name, "openai-decisions", { inTokens: estimatedInput, outTokens: 50 * req.questions.length });
   const held = Math.max(1, Math.ceil(estimatedInput * inPrice + 50 * req.questions.length * outPrice));
-  hold(store, w, held);
+  const reserved = hold(store, w, held);
   let charged = 0;
+  let call: number | undefined;
   let served: LiveRoute | undefined;
   try {
     const { r, route, latencyMs, failed } = await callRoutes(routes, (ref) => ({ model: ref, input: req.input, questions: req.questions }), 60_000);
@@ -228,7 +233,7 @@ export async function decide(store: Store, identity: Identity, req: { model: str
     const inputTokens = Number(body?.usage?.input_tokens) || 0,
       outputTokens = Number(body?.usage?.output_tokens) || 0;
     charged = body?.usage ? Math.max(1, Math.ceil(inputTokens * inPrice + outputTokens * outPrice)) : held;
-    recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind: "decision", source: route.source, ref: route.ref, status: "ok", unitsIn: inputTokens, unitsOut: outputTokens, ...costOf(body, route, inputTokens, outputTokens), chargedMicro: charged, latencyMs });
+    call = recordCall(store, { workspace: w, user: identity.user, via, item: item.id, kind: "decision", source: route.source, ref: route.ref, status: "ok", unitsIn: inputTokens, unitsOut: outputTokens, ...costOf(body, route, inputTokens, outputTokens), chargedMicro: charged, latencyMs });
     // Answers come back in question order; key them by name.
     const answers: Record<string, DecisionAnswer> = {};
     body.answers.forEach((a: any, i: number) => {
@@ -245,6 +250,6 @@ export async function decide(store: Store, identity: Identity, req: { model: str
     if (e?.safe) throw e;
     throw fail(e?.name === "TimeoutError" ? "The decision model took too long. No credit was used." : "The decision model could not be reached. No credit was used.", 502);
   } finally {
-    settle(store, w, held, charged);
+    settle(store, reserved, charged, call);
   }
 }

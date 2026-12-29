@@ -3,6 +3,7 @@ import type { Express, Request, RequestHandler, Response } from "express";
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
 import { dodo, dodoConfiguredForPlans, dodoMode, dodoPdf } from "./payments.js";
+import { grantIncluded } from "./credit.js";
 import { activePlans, billingEnabled, graceMs, paygEnabled, planById, productOf, type Plan } from "./plans.js";
 
 // A workspace's monthly plan, paid in US dollars through Dodo Payments subscriptions.
@@ -112,7 +113,10 @@ export async function syncSubscription(store: Store, subscriptionId: string, cla
       const added = store.db
         .prepare("INSERT OR IGNORE INTO billing_periods(payment_id,workspace,subscription_id,plan,amount_cents,currency,starts_at,ends_at,created_at) VALUES(?,?,?,?,?,'USD',?,?,?)")
         .run(f.id, workspace, subscriptionId, plan.id, f.amount, f.starts, f.ends, now).changes;
-      if (added) store.audit(workspace, "dodo", "billing.paid", `${plan.name} · until ${new Date(f.ends).toISOString().slice(0, 10)}`);
+      if (!added) continue;
+      // The month's credit, once per payment. One that is already over (a payment heard of late) has none.
+      if (plan.includedCreditUsd && f.ends > now) grantIncluded(store, workspace, plan.includedCreditUsd * 1_000_000, f.id, f.ends);
+      store.audit(workspace, "dodo", "billing.paid", `${plan.name} · until ${new Date(f.ends).toISOString().slice(0, 10)}`);
     }
     const last = store.db.prepare("SELECT starts_at, ends_at FROM billing_periods WHERE subscription_id=? ORDER BY ends_at DESC LIMIT 1").get(subscriptionId) as { starts_at: number; ends_at: number } | undefined;
     if (!last) return; // Nothing paid yet: no plan.

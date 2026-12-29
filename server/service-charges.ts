@@ -1,8 +1,9 @@
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
-import { addBalance, addMonth, aiSummary, creditLink, usd } from "./ai.js";
+import { addMonth, aiSummary, creditLink, usd } from "./ai.js";
 import { liveRoutes, priceOf } from "./catalog.js";
 import { recordCall } from "./ledger.js";
+import { give, take } from "./credit.js";
 
 // Per-call prices for calls through a workspace's own connections: an MCP tool call
 // (orbytlink/mcp-call) or a stored API request (orbytlink/api-call). They are catalog items like any
@@ -24,8 +25,8 @@ export function checkService(store: Store, w: string, item: string): number {
 // After a call that went through: charge it and write it to the ledger.
 export function chargeService(store: Store, identity: Identity, item: string, price: number, via: string, ref: string) {
   if (!price) return;
-  addBalance(store, identity.workspace, -price);
+  const included = give(store, take(store, identity.workspace, price), price);
   addMonth(store, identity.workspace, price);
   const unit = liveRoutes(store, item)[0]?.cost_in;
-  recordCall(store, { workspace: identity.workspace, user: identity.user, via, item, kind: "service", source: "orbytlink", ref: ref.slice(0, 120), status: "ok", unitsIn: 1, costMicro: unit == null ? null : Math.round(unit * 1_000_000), costBasis: "computed", chargedMicro: price });
+  recordCall(store, { workspace: identity.workspace, user: identity.user, via, item, kind: "service", source: "orbytlink", ref: ref.slice(0, 120), status: "ok", unitsIn: 1, costMicro: unit == null ? null : Math.round(unit * 1_000_000), costBasis: "computed", chargedMicro: price, includedMicro: included });
 }
