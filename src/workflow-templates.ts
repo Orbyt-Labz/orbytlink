@@ -115,7 +115,7 @@ export const readyWorkflows: WorkflowTemplate[] = [
     judgment: "ai",
     ui: { output: { from: "sort", path: "people", view: "auto" } },
     keepLastResult: true,
-    notes: "Connect HubSpot in the Catalog to get CRM updates; without it you still get the sorted replies. Updates wait in Approvals. Nothing is written to your CRM until a person approves it there.",
+    notes: "Connect HubSpot or Salesforce in the Catalog to get CRM updates; without it you still get the sorted replies. Updates wait in Approvals. Nothing is written to your CRM until a person approves it there.",
   },
   {
     id: "weekly-visibility",

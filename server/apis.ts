@@ -3,7 +3,7 @@ import { z } from "zod";
 import { load as loadYaml } from "js-yaml";
 import type { Store, Row } from "./store.js";
 import { safeEndpoint, boundedText } from "./adapters.js";
-import { channelHosts, freshChannel } from "./social.js";
+import { channelHosts, checkPath, freshChannel, renewRefused } from "./social.js";
 
 // APIs: a base URL, its documentation and a key, kept in the vault. OrbytLink makes every
 // request from its own server and attaches the key itself, so agents (and the browser) can
@@ -243,12 +243,13 @@ export const requestSchema = z.object({
 
 export type ApiResponse = { status: number; ok: boolean; ms: number; contentType: string; body: unknown; truncated: boolean };
 
-export async function apiCall(store: Store, workspace: string, api: Row, input: unknown, opts: { write?: boolean } = {}): Promise<ApiResponse> {
+export async function apiCall(store: Store, workspace: string, api: Row, input: unknown, opts: { write?: boolean; anyPath?: boolean } = {}): Promise<ApiResponse> {
   const req = requestSchema.parse(input);
   if (!api.enabled) throw Object.assign(new Error(`${api.name} is turned off.`), { status: 409 });
   // `write` is for changes a person just approved (crm.ts); everyone else is held to the API's setting.
   if (!opts.write && !allowedMethods(api).includes(req.method))
     throw Object.assign(new Error(`${api.name} allows read requests only (GET, HEAD). An admin can allow writes.`), { status: 403 });
+  if (!opts.anyPath) checkPath(api, req.path);
   // A social account renews its sign-in first, and may always reach its platform's API host.
   if (api.channel) await freshChannel(store, workspace, api);
   const base = await safeEndpoint(api.baseUrl, channelHosts(api));
@@ -261,7 +262,7 @@ export async function apiCall(store: Store, workspace: string, api: Row, input: 
     url.searchParams.set(k, String(v));
   }
   const headers: Record<string, string> = { Accept: "application/json, text/plain;q=0.9, */*;q=0.5", ...(api.headers || {}) };
-  const key = api.auth === "none" ? undefined : store.secret(workspace, api.id);
+  let key = api.auth === "none" ? undefined : store.secret(workspace, api.id);
   if (api.auth !== "none" && !key) throw Object.assign(new Error(`${api.name} has no key saved.`), { status: 409 });
   if (api.auth === "bearer") headers.Authorization = `Bearer ${key}`;
   if (api.auth === "header") headers[api.authName] = key!;
@@ -271,11 +272,16 @@ export async function apiCall(store: Store, workspace: string, api: Row, input: 
   const form = api.bodyFormat === "form";
   if (hasBody) headers["Content-Type"] = form ? "application/x-www-form-urlencoded" : "application/json";
   const started = Date.now();
-  let r: Response;
-  try {
-    r = await fetch(url, { method: req.method, headers, body: hasBody ? (form ? formEncode(req.body) : JSON.stringify(req.body)) : undefined, redirect: "error", signal: AbortSignal.timeout(20000) });
-  } catch {
-    throw Object.assign(new Error(`${api.name} could not be reached.`), { status: 409 });
+  const ask = () =>
+    fetch(url, { method: req.method, headers, body: hasBody ? (form ? formEncode(req.body) : JSON.stringify(req.body)) : undefined, redirect: "error", signal: AbortSignal.timeout(20000) }).catch(() => {
+      throw Object.assign(new Error(`${api.name} could not be reached.`), { status: 409 });
+    });
+  let r = await ask();
+  // Refused before anything was done, so asking once more with a renewed sign-in is safe.
+  if (r.status === 401 && key && (await renewRefused(store, workspace, api, key))) {
+    key = store.secret(workspace, api.id);
+    headers.Authorization = `Bearer ${key}`;
+    r = await ask();
   }
   // An oversized reply keeps its first 200 KB and is marked truncated.
   const read = await readUpTo(r, 200_000).catch(() => ({ bytes: Buffer.alloc(0), complete: false }));

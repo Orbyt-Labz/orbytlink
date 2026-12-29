@@ -10,7 +10,7 @@ import { isPublicAddress } from "./adapters.js";
 // whose key is the account's access token, so agents reach it with orbytlink__api_docs and
 // orbytlink__api_request like any other API, and the gateway refreshes the token before it lapses.
 
-export type Account = { id: string; name: string; handle?: string; token?: string; expiresAt?: number | null; note: string };
+export type Account = { id: string; name: string; handle?: string; token?: string; expiresAt?: number | null; note: string; baseUrl?: string };
 type Tokens = { access: string; refresh?: string; expiresAt: number | null; scope?: string; extra: Record<string, unknown> };
 type Endpoint = { method: string; path: string; summary: string };
 export type Provider = {
@@ -40,6 +40,14 @@ export type Provider = {
   // What agents may do with a newly connected account (default read and write).
   access?: "read" | "write";
   accounts: (t: Tokens) => Promise<Account[]>;
+  // Each account has its own API host (Salesforce); what it must look like.
+  accountHost?: RegExp;
+  // The only paths agents may call, where the platform's permissions can't be made narrow enough.
+  paths?: RegExp;
+  // Its tokens don't say when they end: renew when the platform refuses one.
+  renewWhenRefused?: boolean;
+  // How to end the sign-in on the platform's side when the account is removed here.
+  revoke?: (token: string, refresh?: string) => { url: string; method: string; form?: Record<string, string> } | undefined;
   docsUrl: string;
   guide: string;
   endpoints: Endpoint[];
@@ -131,6 +139,9 @@ async function tokenRequest(p: Provider, params: Record<string, string>): Promis
   if (!r.ok) throw Object.assign(fail("Token request failed"), { oauthError: String(r.json?.error?.message || r.json?.error || r.status) });
   return readTokens(r.json);
 }
+
+const SALESFORCE_API = "v64.0";
+const salesforceLogin = () => (process.env.SALESFORCE_LOGIN_URL || "https://login.salesforce.com").replace(/\/+$/, "");
 
 // ── The platforms ────────────────────────────────────────────────────────────
 const linkedinApi = { baseUrl: "https://api.linkedin.com", auth: "bearer" as const, headers: () => ({ "LinkedIn-Version": linkedinVersion(), "X-Restli-Protocol-Version": "2.0.0" }), bodyFormat: "json" as const };
@@ -642,14 +653,109 @@ Find board ids with GET /boards.`,
     guide: `Post: POST /tweets with {"text":"Hello"}. Reply: {"text":"...","reply":{"in_reply_to_tweet_id":"<id>"}}.
 Each call is billed to the X developer account, so avoid needless reads.`,
   },
+  {
+    // CRMs (crm.ts). Read only for agents: a change is suggested, and written after a person approves it.
+    // https://developers.hubspot.com/docs/api-reference/legacy/authentication/manage-oauth-tokens
+    id: "hubspot",
+    name: "HubSpot",
+    env: "HUBSPOT",
+    authorizeUrl: "https://app.hubspot.com/oauth/authorize",
+    tokenUrl: "https://api.hubspot.com/oauth/v3/token",
+    tokenAuth: "body",
+    scopes: ["oauth", "crm.objects.contacts.read", "crm.objects.contacts.write", "crm.objects.companies.read", "crm.objects.companies.write", "crm.objects.deals.read", "crm.objects.deals.write"],
+    scopeSep: " ",
+    pkce: false,
+    hosts: ["app.hubspot.com", "api.hubspot.com", "api.hubapi.com"],
+    api: { baseUrl: "https://api.hubapi.com", auth: "bearer", bodyFormat: "json" },
+    refresh: "standard",
+    access: "read",
+    async accounts(t) {
+      const r = await send(this, "https://api.hubspot.com/oauth/v3/token/introspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_id: clientId(this), client_secret: clientSecret(this), token_type_hint: "access_token", access_token: t.access }).toString(),
+      });
+      if (!r.ok || !r.json?.hub_id) throw fail("HubSpot didn't say which account this is. Try again.");
+      return [{ id: String(r.json.hub_id), name: String(r.json.hub_domain || `account ${r.json.hub_id}`), note: "Contacts, companies and deals. Changes wait for a person in Approvals." }];
+    },
+    // Documented only for HubSpot's older sign-in API, which it retires on 16 February 2027.
+    revoke: (_t, refresh) => (refresh ? { url: `https://api.hubapi.com/oauth/v1/refresh-tokens/${encodeURIComponent(refresh)}`, method: "DELETE" } : undefined),
+    docsUrl: "https://developers.hubspot.com/docs/api/overview",
+    note: "Look up contacts, companies and deals. Changes your agents suggest wait for your approval.",
+    endpoints: [
+      { method: "GET", path: "/crm/v3/objects/contacts", summary: "List contacts (limit, after, properties)" },
+      { method: "GET", path: "/crm/v3/objects/contacts/{id}", summary: "A contact; with idProperty=email, {id} is an email address" },
+      { method: "GET", path: "/crm/v3/objects/companies", summary: "List companies" },
+      { method: "GET", path: "/crm/v3/objects/deals", summary: "List deals" },
+    ],
+    guide: `Find people and suggest changes with the orbytlink__crm tool: a change is written after a person approves it.
+Read directly: GET /crm/v3/objects/contacts/<email>?idProperty=email&properties=email,firstname,lastname,hs_lead_status. Lists page with limit and after.`,
+  },
+  {
+    // Salesforce's "api" permission can't be narrowed to some records, so `paths` holds agents to the four
+    // kinds this connection is for. SALESFORCE_LOGIN_URL is https://test.salesforce.com for a sandbox.
+    id: "salesforce",
+    name: "Salesforce",
+    env: "SALESFORCE",
+    get authorizeUrl() {
+      return `${salesforceLogin()}/services/oauth2/authorize`;
+    },
+    get tokenUrl() {
+      return `${salesforceLogin()}/services/oauth2/token`;
+    },
+    tokenAuth: "body",
+    scopes: ["api", "refresh_token"],
+    scopeSep: " ",
+    pkce: true,
+    get hosts() {
+      return [new URL(salesforceLogin()).hostname];
+    },
+    accountHost: /^[a-z0-9-]+(\.[a-z0-9-]+)*\.my\.salesforce\.com$/,
+    paths: /^\/sobjects\/(Contact|Account|Lead|Opportunity)(\/describe|\/[A-Za-z0-9]{15}([A-Za-z0-9]{3})?)?$/,
+    api: { baseUrl: "https://login.salesforce.com", auth: "bearer", bodyFormat: "json" },
+    refresh: "standard",
+    // Its answers don't say when a token ends (each company sets that), so it is renewed when refused.
+    renewWhenRefused: true,
+    access: "read",
+    async accounts(t) {
+      const url = new URL(String(t.extra.instance_url || "https://unknown.invalid"));
+      const org = /\/id\/(00D[A-Za-z0-9]{12,15})\//.exec(String(t.extra.id || ""))?.[1];
+      if (url.protocol !== "https:" || !this.accountHost!.test(url.hostname) || !org) throw fail("Salesforce didn't say which company this is. Try again.");
+      return [{ id: org, name: url.hostname.replace(/\.my\.salesforce\.com$/, ""), baseUrl: `https://${url.hostname}/services/data/${SALESFORCE_API}`, note: "Contacts, accounts, leads and opportunities. Changes wait for a person in Approvals." }];
+    },
+    revoke: (t, refresh) => ({ url: `${salesforceLogin()}/services/oauth2/revoke`, method: "POST", form: { token: refresh || t } }),
+    docsUrl: "https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/",
+    note: "Look up contacts, accounts, leads and opportunities. Changes your agents suggest wait for your approval.",
+    endpoints: [
+      { method: "GET", path: "/sobjects/{object}/{id}", summary: "A Contact, Account, Lead or Opportunity by its id (fields=Name,Email)" },
+      { method: "GET", path: "/sobjects/{object}/describe", summary: "The fields a kind of record has, and their allowed values" },
+    ],
+    guide: `Find records and suggest changes with the orbytlink__crm tool (crm: "salesforce"): a change is written after a person approves it.
+This connection reads Contact, Account, Lead and Opportunity only; other objects and queries are refused.`,
+  },
 ];
 export const providerById = (id: string) => providers.find((p) => p.id === id);
 const hostOf = (url: string) => new URL(url).hostname;
 // The hosts a stored social account may call: its platform's API host only.
 export const channelHosts = (api: Row): string[] => {
   const p = api.channel && providerById(api.channel.provider);
-  return p ? [hostOf(p.api.baseUrl)] : [];
+  if (!p) return [];
+  if (!p.accountHost) return [hostOf(p.api.baseUrl)];
+  const host = hostOf(api.baseUrl);
+  return p.accountHost.test(host) ? [host] : [];
 };
+export function checkPath(api: Row, path: string) {
+  const p = api.channel && providerById(api.channel.provider);
+  if (p?.paths && !p.paths.test(path.split("?")[0])) throw fail(`${p.name} is connected for some records only. Use orbytlink__crm, or one of the paths in orbytlink__api_docs.`, 403);
+}
+// Ends the sign-in on the platform too. Its tokens here are deleted whatever the platform answers.
+export async function revokeChannel(store: Store, w: string, api: Row) {
+  const p = api.channel && providerById(api.channel.provider);
+  const token = store.secret(w, api.id) || "";
+  const r = p && token ? p.revoke?.(token, store.secret(w, `${api.id}:oauth-refresh`)) : undefined;
+  if (!r) return;
+  await send(p!, r.url, { method: r.method, ...(r.form ? { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(r.form).toString() } : {}) }).catch(() => undefined);
+}
 
 // ── The sign-in ──────────────────────────────────────────────────────────────
 export function authorizeUrl(p: Provider, redirect: string, state: string, challenge: string) {
@@ -727,7 +833,7 @@ function saveChannel(store: Store, w: string, p: Provider, a: Account, t: Tokens
     ...(existing || {}),
     name,
     description: `${p.name} account${a.handle ? ` ${a.handle}` : ""}. ${a.note}`.slice(0, 300),
-    baseUrl: p.api.baseUrl,
+    baseUrl: a.baseUrl || p.api.baseUrl,
     docsUrl: p.docsUrl,
     auth: p.api.auth,
     authName: p.api.authName || "access_token",
@@ -767,11 +873,18 @@ function saveChannel(store: Store, w: string, p: Provider, a: Account, t: Tokens
 const inflight = new Map<string, Promise<void>>();
 // Short-lived tokens are renewed in their last 5 minutes; 60-day ones (Instagram, Threads) in their last week.
 const due = (c: Row) => c.expiresAt && c.expiresAt - Date.now() < (["instagram", "threads"].includes(c.provider) ? 7 * 86_400_000 : 300_000);
-export async function freshChannel(store: Store, w: string, api: Row) {
+// After a refused call: true when there is a new token to try once more with.
+export async function renewRefused(store: Store, w: string, api: Row, used: string) {
+  if (!api.channel || !providerById(api.channel.provider)?.renewWhenRefused) return false;
+  // Another call may have renewed it meanwhile.
+  if (store.secret(w, api.id) === used) await freshChannel(store, w, api, true);
+  return store.secret(w, api.id) !== used;
+}
+export async function freshChannel(store: Store, w: string, api: Row, refused = false) {
   const c = api.channel;
   if (!c) return;
   if (c.error) throw fail(`${api.name} needs to be reconnected. An admin can reconnect it from Connections.`);
-  if (!due(c)) return;
+  if (!refused && !due(c)) return;
   const key = `${w}:${api.id}`;
   let pending = inflight.get(key);
   if (!pending) {

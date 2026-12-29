@@ -84,7 +84,53 @@ const hubspot: Adapter = {
   outcome: (object, o) => (object === "contacts" ? { hs_lead_status: { interested: "CONNECTED", not_now: "BAD_TIMING", not_interested: "UNQUALIFIED", wrong_person: "UNQUALIFIED" }[o] } : {}),
   newPerson: (p) => ({ email: p.email, ...(p.first_name ? { firstname: p.first_name } : {}), ...(p.last_name ? { lastname: p.last_name } : {}), ...(p.company ? { company: p.company } : {}) }),
 };
-export const adapters: Adapter[] = [hubspot];
+// ── Salesforce ───────────────────────────────────────────────────────────────
+// https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/
+const SF_FIELDS: Record<string, string[]> = {
+  Lead: ["Id", "Name", "Email", "Company", "Title", "Status"],
+  Contact: ["Id", "Name", "Email", "Title", "Phone", "AccountId"],
+  Account: ["Id", "Name", "Website", "Industry", "Phone"],
+  Opportunity: ["Id", "Name", "StageName", "Amount", "CloseDate", "AccountId"],
+};
+const sfRecord = (object: string, r: any): CrmRecord => {
+  const { attributes: _a, Id, ...fields } = r ?? {};
+  return { object, id: String(Id ?? ""), name: String(fields.Name ?? ""), ...(fields.Email ? { email: fields.Email } : {}), fields };
+};
+// Text inside a query's quotes. % and _ are wildcards in LIKE.
+const soql = (v: string) => v.replace(/[\\'"]/g, "\\$&").replace(/[\r\n\t]/g, " ");
+const like = (v: string) => soql(v).replace(/[%_]/g, "\\$&");
+const sfId = (id: string) => {
+  if (!/^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$/.test(id)) throw fail("That isn't a Salesforce record id.", 400);
+  return id;
+};
+const salesforce: Adapter = {
+  id: "salesforce",
+  name: "Salesforce",
+  owns: (a) => a.channel?.provider === "salesforce",
+  objects: ["Lead", "Contact", "Account", "Opportunity"],
+  person: "Lead",
+  async find(call, { object, email, query }) {
+    const people = object === "Lead" || object === "Contact";
+    if (email && !people) throw fail("Find an account or opportunity by name, with query.", 400);
+    const where = email ? `Email = '${soql(email)}'` : `Name LIKE '%${like(query || "")}%'`;
+    // A converted lead is history; its contact is the live record.
+    const q = `SELECT ${SF_FIELDS[object].join(", ")} FROM ${object} WHERE ${where}${object === "Lead" ? " AND IsConverted = false" : ""} LIMIT 10`;
+    return (need(await call({ method: "GET", path: "/query", query: { q } }), "Salesforce").records ?? []).map((r: any) => sfRecord(object, r));
+  },
+  async get(call, object, id, fields) {
+    return sfRecord(object, need(await call({ method: "GET", path: `/sobjects/${object}/${sfId(id)}`, query: { fields: [...new Set([...SF_FIELDS[object], ...fields])].join(",") } }), "Salesforce"));
+  },
+  async update(call, object, id, fields) {
+    need(await call({ method: "PATCH", path: `/sobjects/${object}/${sfId(id)}`, body: fields }), "Salesforce");
+  },
+  async create(call, object, fields) {
+    return String(need(await call({ method: "POST", path: `/sobjects/${object}`, body: fields }), "Salesforce").id);
+  },
+  // Only a lead has a status every company starts with; contacts have no standard place for this.
+  outcome: (object, o) => (object === "Lead" && o !== "not_now" ? { Status: o === "interested" ? "Working - Contacted" : "Closed - Not Converted" } : {}),
+  newPerson: (p) => ({ Email: p.email, LastName: p.last_name || p.first_name || p.email.split("@")[0], ...(p.first_name && p.last_name ? { FirstName: p.first_name } : {}), Company: p.company || p.email.split("@")[1] }),
+};
+export const adapters: Adapter[] = [hubspot, salesforce];
 
 // ── The connection ───────────────────────────────────────────────────────────
 type Crm = { api: Row; adapter: Adapter };
@@ -107,11 +153,12 @@ function crmOf(store: Store, w: string, wanted?: unknown): Crm {
 const caller = (store: Store, w: string, api: Row, approved = false): Request => async (req) => {
   // A search is a read, though HubSpot takes it as a POST.
   if (req.method !== "GET" && !approved && !(req.method === "POST" && /\/search$/.test(req.path))) throw fail("A change to the CRM needs a person's approval.", 403);
-  return apiCall(store, w, store.get(w, "apis", api.id), { method: req.method, path: req.path, query: req.query ?? {}, body: req.body }, { write: true });
+  return apiCall(store, w, store.get(w, "apis", api.id), { method: req.method, path: req.path, query: req.query ?? {}, body: req.body }, { write: true, anyPath: true });
 };
 const objectOf = (c: Crm, v: unknown) => {
-  const o = String(v || c.adapter.person).toLowerCase();
-  const hit = c.adapter.objects.find((x) => x.toLowerCase() === o || x.toLowerCase() === `${o}s` || x.toLowerCase() === o.replace(/s$/, ""));
+  // "contact", "Contacts", "companies": the same kind however it is written.
+  const one = (x: string) => x.toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
+  const hit = c.adapter.objects.find((x) => one(x) === one(String(v || c.adapter.person)));
   if (!hit) throw fail(`object is one of: ${c.adapter.objects.join(", ")}.`, 400);
   return hit;
 };
@@ -164,7 +211,7 @@ export async function suggestChange(store: Store, i: Identity, a: Record<string,
   const given = { ...(outcome ? c.adapter.outcome(object, outcome) : {}), ...cleanFields(a.changes) };
   const known = record?.fields ?? {};
   const changes = record ? Object.fromEntries(Object.entries(given).filter(([k, v]) => String(known[k] ?? "") !== String(v ?? ""))) : { ...c.adapter.newPerson({ email, first_name: String(a.first_name ?? ""), last_name: String(a.last_name ?? ""), company: String(a.company ?? "") }), ...given };
-  if (!Object.keys(changes).length) return { status: "nothing_to_change", record: record?.name, note: record && !Object.keys(given).length ? "Give changes: {field: value}." : `${c.adapter.name} already says this.` };
+  if (!Object.keys(changes).length) return { status: "nothing_to_change", record: record?.name, note: record && !Object.keys(given).length ? `${c.adapter.name} has no standard field for that on this record. Give changes: {field: value}.` : `${c.adapter.name} already says this.` };
   const same = store.db.prepare("SELECT * FROM crm_changes WHERE workspace=? AND api_id=? AND object=? AND record_name=? AND changes=? AND status='pending'").get(w, c.api.id, object, record?.name || email, JSON.stringify(changes)) as any;
   if (same) return { ...view(same), note: "Already waiting for approval.", approve: approvalsLink() };
   const id = `crm_${randomBytes(9).toString("hex")}`;

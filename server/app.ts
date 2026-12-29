@@ -43,7 +43,7 @@ import { cancelRun, continueRun, forgetResults, initializeWorkflows, lastResult,
 import { addInstall, gallery, installsFor, linkCard, openInstall, removeInstall, setSharing, sharedWithMe, sharingOf, updateInstall } from "./workflow-sharing.js";
 import { durableReady } from "./durable.js";
 import { apiCall, apiSchema, fetchDocs, fetchLogo, ingestDocs, publicApi } from "./apis.js";
-import { channelSummary } from "./social.js";
+import { channelSummary, revokeChannel } from "./social.js";
 import { configureFunctionRoutes } from "./functions.js";
 import { initDocTables } from "./docs/service.js";
 import { configureDocRoutes, configurePublicDocRoutes } from "./docs/tools.js";
@@ -871,6 +871,8 @@ export function createApp(
   app.delete("/api/apis/:id", permit("configure"), (req, res) => {
     const i = identity(res),
       a = store.get(i.workspace, "apis", String(req.params.id));
+    // A signed-in account is signed out on the platform too; the tokens are read before they are deleted.
+    void revokeChannel(store, i.workspace, a);
     // Removing an API destroys its encrypted key with it.
     store.remove(i.workspace, "apis", a.id);
     store.audit(i.workspace, i.user, "api.removed", a.name);

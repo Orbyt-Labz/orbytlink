@@ -60,7 +60,7 @@ export function ApprovalsPage({ call, canDecide, onChanged }: { call: (path: str
             </table>
           </div>
         ) : (
-          <div className="empty-state"><ClipboardCheck size={22} /><h3>Nothing to approve</h3><p>{data.connected.length ? `Changes suggested for ${data.connected.join(" and ")} wait here.` : "Connect HubSpot from the Catalog, and changes your agents suggest wait here."}</p></div>
+          <div className="empty-state"><ClipboardCheck size={22} /><h3>Nothing to approve</h3><p>{data.connected.length ? `Changes suggested for ${data.connected.join(" and ")} wait here.` : "Connect HubSpot or Salesforce from the Catalog, and changes your agents suggest wait here."}</p></div>
         )}
       </section>
       {data.decided.length > 0 && (

@@ -2049,7 +2049,7 @@ function ScraperView({ state: s }: any) {
 }
 // Social accounts, connected by signing in on the platform (the operator registers the app once).
 const startChannel = async (provider: string): Promise<string> => (await api(`/channels/${provider}/start`, {})).url;
-const socialLogo: Record<string, string> = { linkedin: "linkedin", "linkedin-page": "linkedin", facebook: "facebook", instagram: "instagram", threads: "threads", youtube: "youtube", "google-search-console": "google-search-console", "google-analytics": "google-analytics-ga4", gmail: "gmail", tiktok: "tiktok", reddit: "reddit", pinterest: "pinterest", x: "x-twitter" };
+const socialLogo: Record<string, string> = { linkedin: "linkedin", "linkedin-page": "linkedin", facebook: "facebook", instagram: "instagram", threads: "threads", youtube: "youtube", "google-search-console": "google-search-console", "google-analytics": "google-analytics-ga4", gmail: "gmail", tiktok: "tiktok", reddit: "reddit", pinterest: "pinterest", x: "x-twitter", hubspot: "api-hubspot" };
 function SocialLogo({ id, name }: { id: string; name: string }) {
   const logo = brands[socialLogo[id]] || moreApps.find((a) => a.id === socialLogo[id])?.logo;
   if (!logo) return <BrandTile id={`social-${id}`} name={name} />;
@@ -2065,7 +2065,8 @@ const socialGroups: Record<string, { name: string; options: Record<string, strin
 };
 const socialGroupOf = (id: string) => Object.keys(socialGroups).find((g) => id in socialGroups[g].options);
 // Sign-in platforms that aren't social networks get their own section in Catalog → APIs.
-const channelSection: Record<string, string> = { "google-analytics": "Analytics", "google-search-console": "Analytics", gmail: "Email" };
+const channelSection: Record<string, string> = { "google-analytics": "Analytics", "google-search-console": "Analytics", gmail: "Email", hubspot: "CRM", salesforce: "CRM" };
+const channelSections = ["Social", "Analytics", "Email", "CRM"];
 const sectionOf = (id: string) => channelSection[id] || "Social";
 // The sign-in platforms in Catalog → APIs: just logo and name; clicking opens a small popup with the rest.
 function SocialView({ channels, canConfigure, heading, title = "Social" }: { channels: Data[]; canConfigure: boolean; heading: boolean; title?: string }) {
@@ -2287,9 +2288,6 @@ function CatalogPage({ state: s, canConfigure, search, setSearch, onConnect, onA
     const apisShown = apiPresets.filter((p) => (segment === "All" || p.category === segment) && `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q));
     const added = (p: ApiPreset) => s.apis.some((a: Data) => presetForApi(a)?.id === p.id);
     const channelsShown: Data[] = (s.channels || []).filter((c: Data) => (segment === "All" || segment === sectionOf(c.id)) && `${c.name} ${sectionOf(c.id)} ${c.note}`.toLowerCase().includes(q));
-    const socialShown = channelsShown.filter((c) => sectionOf(c.id) === "Social");
-    const analyticsShown = channelsShown.filter((c) => sectionOf(c.id) === "Analytics");
-    const emailShown = channelsShown.filter((c) => sectionOf(c.id) === "Email");
     return (
       <>
         {viewSwitch}
@@ -2303,18 +2301,17 @@ function CatalogPage({ state: s, canConfigure, search, setSearch, onConnect, onA
               <label className="sr-only" htmlFor="api-category">Filter APIs by category</label>
               <select id="api-category" value={segment} onChange={(event) => setSegment(event.target.value)}>
                 <option value="All">All APIs</option>
-                <option value="Social">Social</option>
-                <option value="Analytics">Analytics</option>
-                <option value="Email">Email</option>
+                {channelSections.map((c) => <option key={c} value={c}>{c}</option>)}
                 {apiCategories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
               <ChevronDown size={16} />
             </div>
           )}
         />
-        {socialShown.length > 0 && <SocialView channels={socialShown} canConfigure={canConfigure} heading={segment === "All"} />}
-        {analyticsShown.length > 0 && <SocialView channels={analyticsShown} canConfigure={canConfigure} heading={segment === "All"} title="Analytics" />}
-        {emailShown.length > 0 && <SocialView channels={emailShown} canConfigure={canConfigure} heading={segment === "All"} title="Email" />}
+        {channelSections.map((name) => {
+          const shown = channelsShown.filter((c) => sectionOf(c.id) === name);
+          return shown.length > 0 && <SocialView key={name} channels={shown} canConfigure={canConfigure} heading={segment === "All"} title={name} />;
+        })}
         {apiCategories.map((cat) => {
           const items = apisShown.filter((p) => p.category === cat);
           if (!items.length) return null;
