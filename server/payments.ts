@@ -23,6 +23,8 @@ import { grantCredits } from "./ai.js";
 //   DODO_PRODUCT_ID                        a one-time, pay-what-you-want USD product; the amount is set per order
 export const cashfreeConfigured = () => !!process.env.CASHFREE_APP_ID && !!process.env.CASHFREE_SECRET_KEY;
 export const dodoConfigured = () => !!process.env.DODO_PAYMENTS_API_KEY && !!process.env.DODO_PRODUCT_ID;
+// Plans need only the key: they have products of their own (plans.ts).
+export const dodoConfiguredForPlans = () => !!process.env.DODO_PAYMENTS_API_KEY;
 export const paymentsConfigured = () => cashfreeConfigured() || dodoConfigured();
 export type Provider = "cashfree" | "dodo";
 // Which provider takes an order in this currency, or null when none can.
@@ -112,7 +114,7 @@ async function cashfree(method: "GET" | "POST", path: string, body?: unknown): P
 }
 
 // ── Talking to Dodo ──────────────────────────────────────────────────────────
-async function dodo(method: "GET" | "POST", path: string, body?: unknown): Promise<any> {
+export async function dodo(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<any> {
   const r = await fetch(`${dodoApi()}${path}`, {
     method,
     headers: { Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}`, "Content-Type": "application/json", Accept: "application/json" },
@@ -124,6 +126,12 @@ async function dodo(method: "GET" | "POST", path: string, body?: unknown): Promi
   const data: any = await r.json().catch(() => null);
   if (!r.ok || !data) throw safe(`Dodo Payments refused the request (HTTP ${r.status}${data?.message ? `: ${String(data.message).slice(0, 120)}` : ""}). Nothing was charged.`, 502);
   return data;
+}
+
+export async function dodoPdf(path: string): Promise<Buffer> {
+  const r = await fetch(`${dodoApi()}${path}`, { headers: { Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}`, Accept: "application/pdf" }, redirect: "error", signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  if (!r?.ok) throw safe("The invoice could not be fetched. Try again in a minute.", 502);
+  return Buffer.from(await r.arrayBuffer());
 }
 
 const orderInput = z.object({
@@ -258,7 +266,7 @@ export const orderIdFrom = (payload: any): string | null => {
 
 // Dodo signs webhooks with Standard Webhooks (webhook-id, webhook-timestamp, webhook-signature over the
 // raw body). Returns the order the event names, or null; settle() then asks Dodo what is true.
-export function dodoOrderFrom(raw: string, headers: Record<string, unknown>): { ok: boolean; orderId: string | null } {
+export function dodoOrderFrom(raw: string, headers: Record<string, unknown>): { ok: boolean; orderId: string | null; event?: any } {
   const secret = process.env.DODO_PAYMENTS_WEBHOOK_KEY;
   if (!secret) return { ok: false, orderId: null };
   let event: any;
@@ -272,5 +280,5 @@ export function dodoOrderFrom(raw: string, headers: Record<string, unknown>): { 
     return { ok: false, orderId: null };
   }
   const id = event?.data?.metadata?.order_id;
-  return { ok: true, orderId: typeof id === "string" && /^olp_[a-f0-9]{24}$/.test(id) ? id : null };
+  return { ok: true, orderId: typeof id === "string" && /^olp_[a-f0-9]{24}$/.test(id) ? id : null, event };
 }

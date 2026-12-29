@@ -9,6 +9,7 @@ import React, {
   type ReactNode,
 } from "react";
 import {
+  CreditCard,
   Activity,
   ArrowUpRight,
   ChevronDown,
@@ -57,6 +58,7 @@ import { bindTemplate, missingApps, templateLogos, workflowTemplates, type Workf
 import { FlowDiagram, type Describe, type StepNote } from "./workflow-flow";
 import { argSource, describeSchedule, ResultView, RunFields, StepOptions, stepChanges, WorkflowSettings } from "./workflow-ui";
 import { AddedWorkflows, AddFromLink, InstallSettings, SharedWithYou, ShareWorkflow } from "./workflow-sharing-ui";
+import { PlanSettings } from "./plan-ui";
 import { AiCredit, callable, ModelDetail, type ModelRow } from "./ai-ui";
 import { LibraryView } from "./library-ui";
 import { DocPage, docFromPath } from "./doc-page";
@@ -73,7 +75,7 @@ const AdminApp = lazy(() => import("./admin-ui").then((m) => ({ default: m.Admin
 type Data = Record<string, any>;
 // Each tab of Settings has its own address, so it can be linked to (#credit from agents' "not enough
 // credit" messages, #team from invites) and survives a reload.
-const settingsHashes: Record<string, string> = { general: "settings", account: "account", team: "team", activity: "activity", gateway: "gateway", ai: "credit" };
+const settingsHashes: Record<string, string> = { general: "settings", account: "account", team: "team", activity: "activity", gateway: "gateway", ai: "credit", plan: "plan" };
 const settingsTabOfHash = () => Object.keys(settingsHashes).find((tab) => `#${settingsHashes[tab]}` === location.hash);
 // Apps has no page of its own (it is a group in the sidebar), so old #apps links land on Connections.
 const pageOfHash = () => (settingsTabOfHash() ? "settings" : location.hash === "#apps" ? "connections" : location.hash.slice(1) || "connections");
@@ -3036,10 +3038,11 @@ function SettingsPage({ state: s, team, busy, canConfigure, appearance, copy, on
     ["team", "Team", Users],
     ["activity", "Activity", Activity],
     ["gateway", "Gateway", Zap],
+    ...(s.billing?.enabled ? [["plan", "Plan", CreditCard]] : []),
     ["ai", "AI credit", Sparkles],
   ] as [string, string, any][];
   // Coming back from a payment (?pay_order=…, or ?cf_order=… from older orders) opens the AI credit tab, where the result is shown.
-  const [tab, setTab] = useState(() => (/[?&](pay_order|cf_order)=/.test(window.location.search) ? "ai" : settingsTabOfHash() || "general"));
+  const [tab, setTab] = useState(() => (/[?&](pay_order|cf_order)=/.test(window.location.search) ? "ai" : /[?&]plan_order=/.test(window.location.search) ? "plan" : settingsTabOfHash() || "general"));
   useEffect(() => {
     const follow = () => setTab((now) => settingsTabOfHash() ?? now);
     window.addEventListener("hashchange", follow);
@@ -3059,6 +3062,7 @@ function SettingsPage({ state: s, team, busy, canConfigure, appearance, copy, on
       </nav>
       <div className="settings-content" role="tabpanel">
         {active === "ai" && <AiCredit call={api} canConfigure={canConfigure} onSaved={onRefresh} />}
+        {active === "plan" && <PlanSettings call={api} canConfigure={canConfigure} onChanged={onRefresh} />}
         {active === "general" && (
           <>
             <SettingSection heading="Workspace">

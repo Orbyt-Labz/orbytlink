@@ -6,6 +6,7 @@ import { startInstantSync } from "./instant.js";
 import { startCodeAppScheduler } from "./codeapps/jobs.js";
 import { startOutreachEngine } from "./outreach/engine.js";
 import { startSeoEngine } from "./seo/engine.js";
+import { startBilling } from "./billing.js";
 import { createServer as createHttpServer } from "node:http";
 const { app, store } = createApp();
 // Workflow runs are durable (DBOS on Postgres) when DBOS_SYSTEM_DATABASE_URL is set: bound to the
@@ -22,6 +23,8 @@ startCodeAppScheduler(store, adapters);
 startOutreachEngine(store);
 // SEO: scheduled rank checks and AI runs, collecting queued checks, every minute (seo/engine.ts).
 startSeoEngine(store, adapters);
+// Plans: open checkouts and renewals are checked with the payment provider every 5 minutes (billing.ts).
+startBilling(store);
 const http = createHttpServer(app);
 const serveFrontend = process.env.WORKSTATION_API_ONLY !== "true";
 if (serveFrontend && process.env.NODE_ENV !== "production") {

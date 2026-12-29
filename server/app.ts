@@ -28,6 +28,7 @@ import { workspaceUsage } from "./ledger.js";
 import { configureAdmin, isOperator } from "./admin.js";
 import { MAPS_TOOL, SCRAPE_TOOL, scraperConfigured, scraperSummary } from "./scraper.js";
 import { INSTANT_CALL, instantConfigured, instantPlatform, instantPlatforms } from "./instant.js";
+import { billingEvent, billingState, configureBilling } from "./billing.js";
 import { BUNDLES, cashfreeConfigured, cashfreeMode, createOrder, currenciesFor, dodoMode, dodoOrderFrom, listPayments, orderIdFrom, paymentsConfigured, providerFor, quote, settle, validSignature } from "./payments.js";
 import { alreadySaved, captureWorkflow, dismissSuggestion, keyFor, suggestionsFor } from "./capture.js";
 import { fromMarkdown, toMarkdown, workflowFileName } from "./workflow-md.js";
@@ -185,9 +186,10 @@ export function createApp(
   app.post("/api/payments/dodo/webhook", async (req: any, res, next) => {
     try {
       if (!process.env.DODO_PAYMENTS_WEBHOOK_KEY) return void res.status(404).json({ error: "Not found" });
-      const { ok, orderId } = dodoOrderFrom(String(req.rawBody ?? ""), req.headers);
+      const { ok, orderId, event } = dodoOrderFrom(String(req.rawBody ?? ""), req.headers);
       if (!ok) return void res.status(401).json({ error: "Bad signature" });
       if (orderId) await settle(store, orderId);
+      else await billingEvent(store, event);
       res.json({ ok: true });
     } catch (e) {
       next(e);
@@ -293,6 +295,7 @@ export function createApp(
   configureCodeAppRoutes(app, store, permit);
   configureOutreachRoutes(app, store, permit);
   configureSeoRoutes(app, store, services, permit);
+  configureBilling(app, store, permit);
   app.get("/api/state", permit("read"), (req, res) => {
     const i = identity(res);
     res.json(
@@ -314,6 +317,7 @@ export function createApp(
           .slice(0, 50),
         workflowEngine: { durable: durableReady() },
         ai: aiSummary(store, i.workspace),
+        billing: billingState(store, i.workspace),
         browser: { ...browserSummary(store), configured: browserConfigured(store, i.workspace), devices: deviceSummary(store, i.workspace) },
         // Only the server's operators see the admin portal link.
         ...(isOperator(store, i) ? { operator: true } : {}),
