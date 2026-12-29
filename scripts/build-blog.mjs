@@ -283,6 +283,7 @@ ${body}
 </main>
 ${footer}
 <script src="/ref.js" defer></script>
+<script src="/analytics.js" defer></script>
 </body>
 </html>
 `;

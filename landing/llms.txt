@@ -23,6 +23,7 @@ OrbytLink is a gateway for AI agents. A team connects each app once (an MCP serv
 - [Home](https://orbytlink.com/): OrbytLink’s product, workflow, and security overview
 - [Find customers](https://orbytlink.com/find-customers): describe who you sell to and get a saved list of people with work emails
 - [Run campaigns](https://orbytlink.com/run-campaigns): emails written for each lead, approved by you and sent from your own Gmail
+- [Connect Claude to Apollo and HubSpot](https://orbytlink.com/connect-claude-to-apollo-and-hubspot): setup steps and example requests
 - [Skills and workflows](https://orbytlink.com/skills): bundled agent skills, workflow templates, and tool references
 - [Privacy policy](https://orbytlink.com/privacy): how OrbytLink handles website and account data
 - [Terms of service](https://orbytlink.com/terms): terms for using OrbytLink

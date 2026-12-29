@@ -32,3 +32,5 @@
   .job-demo .term .ln .r { display: block; flex-basis: 100%; padding-left: 28px; margin-top: -8px; }
   .job-rows li { grid-template-columns: 1fr; gap: 0; }
 }
+
+.step code { font-size: 14px; overflow-wrap: anywhere; }

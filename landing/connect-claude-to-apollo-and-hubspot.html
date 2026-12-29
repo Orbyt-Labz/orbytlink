@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Claude to Apollo and HubSpot | Orbytlink</title>
+<meta name="description" content="Connect Apollo and HubSpot to Orbytlink once, add one link to Claude, and ask for work that uses both.">
+<link rel="canonical" href="https://orbytlink.com/connect-claude-to-apollo-and-hubspot">
+<meta property="og:title" content="Connect Claude to Apollo and HubSpot | Orbytlink">
+<meta property="og:description" content="Connect Apollo and HubSpot to Orbytlink once, add one link to Claude, and ask for work that uses both.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://orbytlink.com/connect-claude-to-apollo-and-hubspot">
+<meta property="og:image" content="https://orbytlink.com/og-image.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OrbytLink: the self optimizing workspace for AI agents.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Connect Claude to Apollo and HubSpot | Orbytlink">
+<meta name="twitter:description" content="Connect Apollo and HubSpot to Orbytlink once, add one link to Claude, and ask for work that uses both.">
+<meta name="twitter:image" content="https://orbytlink.com/og-image.png?v=2">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cg transform='translate(4 4) scale(0.857)' stroke='%23000' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpolygon points='14,14 14,1 23.19,4.81' fill='%23fff'/%3E%3Cpolygon points='14,14 23.19,4.81 27,14 23.19,23.19 14,27 4.81,23.19 1,14 4.81,4.81 14,1' fill='%23EDF2F5' fill-opacity='.72'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.theme = "light";</script>
+<link rel="stylesheet" href="redesign.css">
+<link rel="stylesheet" href="catalog.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="job.css">
+<link rel="stylesheet" href="nav.css">
+</head><body class="job">
+<a class="skip-link" href="#content">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 28 28">
+      <g stroke="var(--bg)" stroke-width="1.1" stroke-linejoin="round">
+        <polygon class="mark-a" points="14,14 14,1 23.19,4.81"/>
+        <polygon class="mark-b" points="14,14 23.19,4.81 27,14"/>
+        <polygon class="mark-b" points="14,14 27,14 23.19,23.19"/>
+        <polygon class="mark-b" points="14,14 23.19,23.19 14,27"/>
+        <polygon class="mark-b" points="14,14 14,27 4.81,23.19"/>
+        <polygon class="mark-b" points="14,14 4.81,23.19 1,14"/>
+        <polygon class="mark-b" points="14,14 1,14 4.81,4.81"/>
+        <polygon class="mark-b" points="14,14 4.81,4.81 14,1"/>
+      </g>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 16 16"><path d="M9 1.5 3.5 9h4L7 14.5 12.5 7h-4L9 1.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M3.4 12.6l2.1-2.1M10.5 5.5l2.1-2.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 16 16"><circle cx="4" cy="4" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 6v2a2 2 0 0 0 2 2h4" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5L12.5 5v9.2H4z M9 1.8V5h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./#top" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
+    <nav class="nav" aria-label="Main">
+      <details><summary>Use cases<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="menu-panel"><a href="/find-customers"><b>Find customers</b><span>Build a list with work emails</span></a><a href="/run-campaigns"><b>Run campaigns</b><span>Approve emails and send from Gmail</span></a></div></details>
+      <details><summary>Catalog<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="menu-panel"><a href="/tools"><b>Tools</b><span>Apps and APIs to connect</span></a><a href="/models"><b>AI models</b><span>Models and their prices</span></a><a href="/skills"><b>Skills</b><span>Instructions for your agent</span></a><a href="/workflows"><b>Workflows</b><span>Templates to copy and adapt</span></a></div></details>
+      <a href="/pricing">Pricing</a>
+      <details><summary>Resources<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="menu-panel"><a href="/#how"><b>How it works</b><span>One link for every app</span></a><a href="/docs"><b>Docs</b><span>Connect your agent</span></a><a href="/blog/"><b>Blog</b><span>Guides and updates</span></a></div></details>
+    </nav>
+    <div class="head-actions">
+      <a class="login" href="https://app.orbytlink.com/">Log in</a>
+      <a class="btn btn-primary" href="https://app.orbytlink.com/">Get started</a>
+      <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav">
+        <svg viewBox="0 0 16 16"><path d="M2.5 5h11M2.5 11h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">
+  <div class="group"><h2>Use cases</h2><a href="/find-customers">Find customers</a><a href="/run-campaigns">Run campaigns</a></div>
+  <div class="group"><h2>Catalog</h2><a href="/tools">Tools</a><a href="/models">AI models</a><a href="/skills">Skills</a><a href="/workflows">Workflows</a></div>
+  <a href="/pricing">Pricing</a>
+  <div class="group"><h2>Resources</h2><a href="/#how">How it works</a><a href="/docs">Docs</a><a href="/blog/">Blog</a></div>
+  <a href="https://app.orbytlink.com/">Log in</a>
+</nav>
+<main id="content" tabindex="-1">
+  <section class="job-hero"><div class="wrap">
+    <h1 class="heading-1">Connect Claude to Apollo and HubSpot</h1>
+    <p class="lead-lg">Connect Apollo and HubSpot to Orbytlink once, then add one link to Claude. Claude can then use both in the same request.</p>
+    <a class="btn btn-primary btn-lg" href="https://app.orbytlink.com/">Create your workspace <svg width="20" height="20" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">What it does</h2>
+    <div class="job-cards-4">
+        <div class="price-card"><h3 class="title-2">Search and enrich in Apollo</h3><p class="body-3">Claude can search prospects, and enrich contacts and companies, with your own Apollo account.</p></div>
+        <div class="price-card"><h3 class="title-2">Look things up in HubSpot</h3><p class="body-3">Claude can read your contacts, companies and deals.</p></div>
+        <div class="price-card"><h3 class="title-2">Suggest HubSpot updates</h3><p class="body-3">Claude can suggest a change. It waits in Approvals until a person approves it.</p></div>
+        <div class="price-card"><h3 class="title-2">Keep keys away from Claude</h3><p class="body-3">Your Apollo sign-in and HubSpot token are stored encrypted by OrbytLink. Claude never sees them.</p></div>
+    </div>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">Set it up</h2>
+    <ol class="steps">
+      <li class="step"><span class="n">1</span><h3 class="title-2">Connect Apollo</h3><p class="body-3">In OrbytLink, open Catalog → MCP servers → Apollo.io and sign in with Apollo.</p></li>
+      <li class="step"><span class="n">2</span><h3 class="title-2">Connect HubSpot</h3><p class="body-3">Create a private app in HubSpot and copy its access token. In OrbytLink, open Catalog → APIs → HubSpot and paste it.</p></li>
+      <li class="step"><span class="n">3</span><h3 class="title-2">Add OrbytLink to Claude</h3><p class="body-3">In Claude, open Settings → Connectors, add a custom connector, paste <code>https://app.orbytlink.com/mcp</code>, then sign in and approve access.</p></li>
+    </ol>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">Three things to ask</h2>
+    <div class="job-cards-3">
+        <div class="price-card"><h3 class="title-2">Check before you prospect</h3><p class="body-3">“Find heads of sales at fintech companies in Germany in Apollo, and tell me which ones are already in HubSpot.”</p></div>
+        <div class="price-card"><h3 class="title-2">Fill the gaps</h3><p class="body-3">“Find HubSpot contacts at northpine.example.com with no job title. Look them up in Apollo and suggest the missing titles.”</p></div>
+        <div class="price-card"><h3 class="title-2">Prepare for a deal</h3><p class="body-3">“For our open deal with Northpine in HubSpot, find two more people in Apollo who work in finance there.”</p></div>
+    </div>
+  </div></section>
+  <section class="job-sec"><div class="wrap qa">
+    <h2 class="heading-3">Questions</h2>
+    <div class="qa-list">
+      <details><summary>What do I need in Apollo?</summary><p class="body-3">An active Apollo account with credits. Apollo says free accounts on a personal email can't use people or company search.</p></details>
+      <details><summary>What access does the HubSpot token need?</summary><p class="body-3">Give the private app read access to contacts, companies and deals. Add write access if you want to approve updates from OrbytLink.</p></details>
+      <details><summary>Can Claude change HubSpot by itself?</summary><p class="body-3">Not at first. HubSpot connects as read only, and suggested updates wait for a person. An admin can allow Claude to write directly.</p></details>
+      <details><summary>Can Claude change things in Apollo?</summary><p class="body-3">Yes, Apollo's connection can read and change records. You can turn off any Apollo tool you don't want Claude to use.</p></details>
+      <details><summary>Who pays for Apollo searches?</summary><p class="body-3">They use the credits in your own Apollo account.</p></details>
+    </div>
+  </div></section>
+  <section class="end"><div class="wrap"><div class="end-card">
+    <h2 class="heading-2">Connect both, then ask Claude.</h2>
+    <p class="lead-lg">Create a workspace and paste one link into Claude.</p>
+    <a class="btn btn-primary btn-lg" href="https://app.orbytlink.com/">Create your workspace <svg width="20" height="20" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <p class="signup-note">No Apollo account? <a href="/find-customers">Find customers with OrbytLink's own data</a></p>
+  </div></div></section>
+</main>
+<footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="/find-customers">Find customers</a><a href="/run-campaigns">Run campaigns</a><a href="/connect-claude-to-apollo-and-hubspot">Claude, Apollo and HubSpot</a><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav></footer>
+<script src="job.js" defer></script>
+<script src="nav.js" defer></script>
+<script src="/ref.js" defer></script>
+<script src="/analytics.js" defer></script>
+</body></html>

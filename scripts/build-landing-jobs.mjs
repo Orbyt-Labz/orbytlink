@@ -1,4 +1,4 @@
-// Writes landing/find-customers.html and landing/run-campaigns.html. The header, icons and footer come
+// Writes landing/find-customers.html, run-campaigns.html and connect-claude-to-apollo-and-hubspot.html. The header, icons and footer come
 // from the catalog pages, so the site has one of each. Run with: npm run landing
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -105,10 +105,74 @@ const pages = [
     next: ["Need people to write to?", "/find-customers", "See how to find customers"],
     end: "Write the first campaign with Claude.",
   },
+  {
+    slug: "connect-claude-to-apollo-and-hubspot",
+    title: "Connect Claude to Apollo and HubSpot | Orbytlink",
+    description: "Connect Apollo and HubSpot to Orbytlink once, add one link to Claude, and ask for work that uses both.",
+    h1: "Connect Claude to Apollo and HubSpot",
+    intro: "Connect Apollo and HubSpot to Orbytlink once, then add one link to Claude. Claude can then use both in the same request.",
+    points: [
+      ["Search and enrich in Apollo", "Claude can search prospects, and enrich contacts and companies, with your own Apollo account."],
+      ["Look things up in HubSpot", "Claude can read your contacts, companies and deals."],
+      ["Suggest HubSpot updates", "Claude can suggest a change. It waits in Approvals until a person approves it."],
+      ["Keep keys away from Claude", "Your Apollo sign-in and HubSpot token are stored encrypted by OrbytLink. Claude never sees them."],
+    ],
+    blockTitle: "What it does",
+    pointsFirst: true,
+    stepsTitle: "Set it up",
+    steps: [
+      ["Connect Apollo", "In OrbytLink, open Catalog → MCP servers → Apollo.io and sign in with Apollo."],
+      ["Connect HubSpot", "Create a private app in HubSpot and copy its access token. In OrbytLink, open Catalog → APIs → HubSpot and paste it."],
+      ["Add OrbytLink to Claude", "In Claude, open Settings → Connectors, add a custom connector, paste <code>https://app.orbytlink.com/mcp</code>, then sign in and approve access."],
+    ],
+    controlTitle: "Three things to ask",
+    controls: [
+      ["Check before you prospect", "“Find heads of sales at fintech companies in Germany in Apollo, and tell me which ones are already in HubSpot.”"],
+      ["Fill the gaps", "“Find HubSpot contacts at northpine.example.com with no job title. Look them up in Apollo and suggest the missing titles.”"],
+      ["Prepare for a deal", "“For our open deal with Northpine in HubSpot, find two more people in Apollo who work in finance there.”"],
+    ],
+    questions: [
+      ["What do I need in Apollo?", "An active Apollo account with credits. Apollo says free accounts on a personal email can't use people or company search."],
+      ["What access does the HubSpot token need?", "Give the private app read access to contacts, companies and deals. Add write access if you want to approve updates from OrbytLink."],
+      ["Can Claude change HubSpot by itself?", "Not at first. HubSpot connects as read only, and suggested updates wait for a person. An admin can allow Claude to write directly."],
+      ["Can Claude change things in Apollo?", "Yes, Apollo's connection can read and change records. You can turn off any Apollo tool you don't want Claude to use."],
+      ["Who pays for Apollo searches?", "They use the credits in your own Apollo account."],
+    ],
+    next: ["No Apollo account?", "/find-customers", "Find customers with OrbytLink's own data"],
+    end: "Connect both, then ask Claude.",
+  },
 ];
 
 const signup = (cls = "") => `<a class="btn btn-primary btn-lg${cls}" href="${APP}">Create your workspace <svg width="20" height="20" aria-hidden="true"><use href="#i-arrow"/></svg></a>`;
 const cards = (items) => items.map(([h, t]) => `<div class="price-card"><h3 class="title-2">${h}</h3><p class="body-3">${t}</p></div>`).join("\n        ");
+
+const steps = (p) => `  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">${p.stepsTitle || "How it works"}</h2>
+    <ol class="steps">
+      ${p.steps.map(([h, t], i) => `<li class="step"><span class="n">${i + 1}</span><h3 class="title-2">${h}</h3><p class="body-3">${t}</p></li>`).join("\n      ")}
+    </ol>
+  </div></section>
+`;
+const demo = (p) => `  <section class="job-sec"><div class="wrap">
+    <div class="job-demo">
+      <div class="term">
+        <div class="ln show"><div class="t ask">${p.demo.ask}</div></div>
+        ${p.demo.lines.map(([tool, arg, cls, r]) => `<div class="ln show"><span class="k">↳</span><div class="t tool">${tool} <span class="arg">${arg}</span></div><span class="r ${cls}">${r}</span></div>`).join("\n        ")}
+      </div>
+      <ul class="job-rows">
+        ${p.demo.table.map((r) => `<li>${r.map((c) => `<span>${c}</span>`).join("")}</li>`).join("\n        ")}
+      </ul>
+      <p class="caption-5">Illustration. The people and companies are made up.</p>
+    </div>
+  </div></section>
+`;
+const points = (p) => `  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">${p.blockTitle}</h2>
+    <div class="job-cards-${p.points.length}">
+        ${cards(p.points)}
+    </div>
+  </div></section>
+`;
 
 for (const p of pages) {
   const url = `https://orbytlink.com/${p.slug}`;
@@ -152,31 +216,7 @@ ${between('<nav class="mobile-nav"', "</nav>")}
     <p class="lead-lg">${p.intro}</p>
     ${signup()}
   </div></section>
-  <section class="job-sec"><div class="wrap">
-    <h2 class="heading-3">How it works</h2>
-    <ol class="steps">
-      ${p.steps.map(([h, t], i) => `<li class="step"><span class="n">${i + 1}</span><h3 class="title-2">${h}</h3><p class="body-3">${t}</p></li>`).join("\n      ")}
-    </ol>
-  </div></section>
-  <section class="job-sec"><div class="wrap">
-    <div class="job-demo">
-      <div class="term">
-        <div class="ln show"><div class="t ask">${p.demo.ask}</div></div>
-        ${p.demo.lines.map(([tool, arg, cls, r]) => `<div class="ln show"><span class="k">↳</span><div class="t tool">${tool} <span class="arg">${arg}</span></div><span class="r ${cls}">${r}</span></div>`).join("\n        ")}
-      </div>
-      <ul class="job-rows">
-        ${p.demo.table.map((r) => `<li>${r.map((c) => `<span>${c}</span>`).join("")}</li>`).join("\n        ")}
-      </ul>
-      <p class="caption-5">Illustration. The people and companies are made up.</p>
-    </div>
-  </div></section>
-  <section class="job-sec"><div class="wrap">
-    <h2 class="heading-3">${p.blockTitle}</h2>
-    <div class="job-cards-${p.points.length}">
-        ${cards(p.points)}
-    </div>
-  </div></section>
-  <section class="job-sec"><div class="wrap">
+${p.pointsFirst ? points(p) + steps(p) : steps(p) + demo(p) + points(p)}  <section class="job-sec"><div class="wrap">
     <h2 class="heading-3">${p.controlTitle}</h2>
     <div class="job-cards-${p.controls.length}">
         ${cards(p.controls)}
@@ -199,6 +239,7 @@ ${between('<footer class="catalog-footer">', "</footer>")}
 <script src="job.js" defer></script>
 <script src="nav.js" defer></script>
 <script src="/ref.js" defer></script>
+<script src="/analytics.js" defer></script>
 </body></html>
 `, `/${p.slug}`);
   writeFileSync(join(LANDING, `${p.slug}.html`), html);
