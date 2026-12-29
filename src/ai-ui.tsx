@@ -274,7 +274,7 @@ function BuyCredit({ call, canConfigure, onPaid }: { call: Call; canConfigure: b
   );
 }
 
-export function AiCredit({ call, canConfigure, onSaved }: { call: Call; canConfigure: boolean; onSaved: () => void }) {
+export function AiCredit({ call, canBuy = true, canConfigure, onSaved }: { call: Call; canBuy?: boolean; canConfigure: boolean; onSaved: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [limit, setLimit] = useState("");
   const [enabled, setEnabled] = useState(true);
@@ -309,7 +309,7 @@ export function AiCredit({ call, canConfigure, onSaved }: { call: Call; canConfi
           {data.configured ? `Pays for AI models and paid tools.${data.includedUntil ? " Included credit is spent first and renews with your plan; what’s left of it doesn’t carry over." : ""}` : "AI models are not switched on for this OrbytLink server yet."}
         </p>
       </section>
-      <BuyCredit call={call} canConfigure={canConfigure} onPaid={() => { void load(); onSaved(); }} />
+      {canBuy && <BuyCredit call={call} canConfigure={canConfigure} onPaid={() => { void load(); onSaved(); }} />}
       {canConfigure && (
         <form
           className="setting-section"

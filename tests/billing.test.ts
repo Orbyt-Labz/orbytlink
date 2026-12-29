@@ -46,7 +46,7 @@ it("subscribes through Dodo's page, and turns the plan on only once Dodo says it
   dodo.pay("cks_1");
   expect((await api(`/billing/checkouts/${r.data.checkout}/check`, {})).data).toMatchObject({ status: "paid", plan: "core", subscription: { status: "active", active: true, cancelAtEnd: false } });
   expect((await api("/billing/subscribe", { plan: "core" })).data.error).toMatch(/already on Core/);
-  expect((await api("/state")).data.billing).toEqual({ enabled: true, payg: true, plan: "core" });
+  expect((await api("/state")).data.billing).toMatchObject({ enabled: true, payg: true, plan: "core" });
 });
 
 it("counts each paid month once, however often the webhooks arrive, and refuses forged ones", async () => {
@@ -137,7 +137,7 @@ it("lets only admins in a browser manage the plan, and keeps invoices to their w
 
 it("does nothing while billing is off", async () => {
   delete process.env.BILLING_ENABLED;
-  expect((await api("/state")).data.billing).toEqual({ enabled: false });
+  expect((await api("/state")).data.billing).toMatchObject({ enabled: false });
   expect((await api("/billing/subscribe", { plan: "core" })).status).toBe(404);
   expect(dodo.calls).toEqual([]);
 });

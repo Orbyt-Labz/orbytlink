@@ -28,6 +28,7 @@ const STATUS: Record<string, [string, string]> = {
   draft: ["pending", "Draft"],
   active: ["good", "Sending"],
   paused: ["", "Paused"],
+  hold: ["pending", "On hold: needs a plan"],
   done: ["", "Finished"],
   replied: ["good", "Replied"],
   bounced: ["bad", "Bounced"],
@@ -154,7 +155,7 @@ function CampaignsView({ call, base, notify, setError }: Ctx) {
                 {rows.map((c) => (
                   <tr key={c.id} onClick={() => (location.hash = `campaign=${c.id}`)}>
                     <td><a className="docs-title" href={`#campaign=${c.id}`} onClick={(e) => e.stopPropagation()}>{c.name}</a><small>{c.createdBy}</small></td>
-                    <td><Status s={c.status} /></td>
+                    <td><Status s={c.onHold ? "hold" : c.status} /></td>
                     <td>{c.stats.enrolled}</td>
                     <td>{c.stats.sent}</td>
                     <td>{pct(c.stats.opened, c.stats.contacted)}</td>
@@ -248,7 +249,7 @@ function CampaignView({ id, call, base, notify, setError, refresh }: Ctx & { id:
         <div>
           <a className="text-button back-link" href="#campaigns">← Campaigns</a>
           <h1>{c.name}</h1>
-          <p><Status s={c.status} /> · {st.enrolled} leads · {st.sent} sent · {st.replied} replied · {st.bounced} bounced{st.review ? ` · ${st.review} to review` : ""}{st.failed ? ` · ${st.failed} failed` : ""}</p>
+          <p><Status s={c.onHold ? "hold" : c.status} /> · {st.enrolled} leads · {st.sent} sent · {st.replied} replied · {st.bounced} bounced{st.review ? ` · ${st.review} to review` : ""}{st.failed ? ` · ${st.failed} failed` : ""}</p>
         </div>
         <div className="heading-actions">
           {dirty && <button className="secondary" disabled={busy} onClick={() => void save()}>Save changes</button>}

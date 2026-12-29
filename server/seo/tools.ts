@@ -53,7 +53,7 @@ const origin = () => (process.env.APP_ORIGIN || "http://127.0.0.1:3100").replace
 export const seoLink = (project?: number, view?: string) => `${origin()}/seo${project ? `#${view || "overview"}=${project}` : ""}`;
 
 // Actions that only read; everything else changes projects or spends DataForSEO credit ("call").
-const READ = new Set(["overview", "projects", "get_project", "keywords", "rank_history", "rank_changes", "audit", "prompts", "ai_visibility", "ai_answer", "prompt_history", "spend", "search_console", "project_context", "local_grids", "local_grid"]);
+export const READ = new Set(["overview", "projects", "get_project", "keywords", "rank_history", "rank_changes", "audit", "prompts", "ai_visibility", "ai_answer", "prompt_history", "spend", "search_console", "project_context", "local_grids", "local_grid"]);
 export const ACTIONS = [
   "overview",
   "projects",

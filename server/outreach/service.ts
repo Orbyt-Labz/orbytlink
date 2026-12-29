@@ -3,6 +3,7 @@
 // The data: leads (with lists and a suppression list), campaigns (steps, settings), enrollments
 // (a lead going through a campaign) and messages (each email, drafted, sent, opened, answered).
 // The sending loop is engine.ts; Gmail itself is gmail.ts; the routes are http.ts.
+import { mayUse, requirePlan } from "../limits.js";
 import { randomBytes } from "node:crypto";
 import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
@@ -45,6 +46,8 @@ CREATE TABLE IF NOT EXISTS ob_events(id INTEGER PRIMARY KEY AUTOINCREMENT, works
   type TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}', at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS ob_events_ws ON ob_events(workspace, type, at);
 CREATE INDEX IF NOT EXISTS ob_events_campaign ON ob_events(campaign_id, type);`);
+  // When a campaign stopped sending: paused by a person, or (still 'active') because its plan ended.
+  if (!(store.db.prepare("PRAGMA table_info(ob_campaigns)").all() as { name: string }[]).some((c) => c.name === "paused_at")) store.db.exec("ALTER TABLE ob_campaigns ADD COLUMN paused_at INTEGER");
 }
 
 // ── Leads ────────────────────────────────────────────────────────────────────
@@ -179,7 +182,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: "",
 };
 export type Step = { id: number; position: number; delay_days: number; mode: "template" | "ai"; subject: string; body: string };
-export type Campaign = { id: number; workspace: string; name: string; status: string; settings: Settings; created_by: string; created_at: number; updated_at: number };
+export type Campaign = { id: number; workspace: string; name: string; status: string; settings: Settings; created_by: string; created_at: number; updated_at: number; paused_at?: number | null };
 const campaignOf = (r: any): Campaign => ({ ...r, settings: { ...DEFAULT_SETTINGS, ...JSON.parse(r.settings || "{}") } });
 
 export function getCampaign(store: Store, w: string, id: unknown) {
@@ -253,16 +256,40 @@ export function saveCampaign(store: Store, i: Identity, id: unknown, input: any)
   return campaignView(store, i.workspace, c.id);
 }
 
+// A campaign carries on where it stopped: everything waiting moves later by as long as it was paused, so
+// a follow-up due two days after the pause goes out two days after the restart, not all at once.
+export function resume(store: Store, campaignId: number, at = now()) {
+  const paused = (store.db.prepare("SELECT paused_at p FROM ob_campaigns WHERE id=?").get(campaignId) as { p: number | null } | undefined)?.p;
+  if (!paused) return;
+  store.transaction(() => {
+    // Someone added during the pause waited only since then.
+    store.db.prepare("UPDATE ob_enrollments SET next_at=next_at+(?-MAX(?,created_at)) WHERE campaign_id=? AND status='active' AND next_at IS NOT NULL").run(at, paused, campaignId);
+    store.db.prepare("UPDATE ob_messages SET scheduled_at=scheduled_at+(?-MAX(?,created_at)) WHERE campaign_id=? AND status IN ('draft','queued','approved')").run(at, paused, campaignId);
+    store.db.prepare("UPDATE ob_campaigns SET paused_at=NULL WHERE id=?").run(campaignId);
+  });
+}
+// Holds running campaigns whose workspace no longer has the plan, and lets them go on when it does.
+export function followPlans(store: Store, at = now()) {
+  for (const c of store.db.prepare("SELECT id, workspace, paused_at FROM ob_campaigns WHERE status='active' AND deleted_at IS NULL").all() as { id: number; workspace: string; paused_at: number | null }[]) {
+    const ok = mayUse(store, c.workspace, "outreach.campaigns", at);
+    if (!ok && !c.paused_at) store.db.prepare("UPDATE ob_campaigns SET paused_at=? WHERE id=?").run(at, c.id);
+    else if (ok && c.paused_at) resume(store, c.id, at);
+  }
+}
+
 export function setStatus(store: Store, i: Identity, id: unknown, status: string) {
   const c = getCampaign(store, i.workspace, id);
   if (!["active", "paused"].includes(status)) throw fail("status is active or paused.", 400);
   if (status === "active") {
+    requirePlan(store, i.workspace, "outreach.campaigns");
     if (!c.settings.mailboxes.length) throw fail("Choose at least one mailbox to send from.", 400);
     if (!stepsOf(store, c.id).length) throw fail("Add a step first.", 400);
     if (stepsOf(store, c.id).some((s) => s.mode === "ai") && !c.settings.model) {
       // The default model is used.
     }
   }
+  if (status === "active") resume(store, c.id);
+  else store.db.prepare("UPDATE ob_campaigns SET paused_at=COALESCE(paused_at,?) WHERE id=?").run(now(), c.id);
   store.db.prepare("UPDATE ob_campaigns SET status=?, updated_at=? WHERE id=?").run(status, now(), c.id);
   store.audit(i.workspace, i.user, status === "active" ? "outreach.campaign-started" : "outreach.campaign-paused", c.name);
   return campaignView(store, i.workspace, c.id);
@@ -306,9 +333,11 @@ export function stopEnrollment(store: Store, enrollmentId: number, status: strin
   store.db.prepare("UPDATE ob_messages SET status='skipped' WHERE enrollment_id=? AND status IN ('draft','queued','approved')").run(enrollmentId);
 }
 
+// Started, but not sending because the workspace has no plan that includes campaigns.
+const onHold = (c: Campaign) => c.status === "active" && !!c.paused_at;
 export function campaigns(store: Store, w: string) {
   const rows = store.db.prepare("SELECT * FROM ob_campaigns WHERE workspace=? AND deleted_at IS NULL ORDER BY updated_at DESC").all(w).map(campaignOf);
-  return rows.map((c) => ({ id: c.id, name: c.name, status: c.status, updatedAt: c.updated_at, createdBy: c.created_by, stats: stats(store, c.id) }));
+  return rows.map((c) => ({ id: c.id, name: c.name, status: c.status, onHold: onHold(c), updatedAt: c.updated_at, createdBy: c.created_by, stats: stats(store, c.id) }));
 }
 export function stats(store: Store, campaignId: number) {
   const n = (sql: string, ...a: unknown[]) => Number((store.db.prepare(sql).get(campaignId, ...(a as any[])) as any).n) || 0;
@@ -333,7 +362,7 @@ export function campaignView(store: Store, w: string, id: number) {
     opened: Number((store.db.prepare("SELECT count(*) n FROM ob_messages WHERE campaign_id=? AND step=? AND opened_at IS NOT NULL").get(c.id, s.position) as any).n),
     replied: Number((store.db.prepare("SELECT count(*) n FROM ob_events WHERE campaign_id=? AND type='reply' AND json_extract(detail,'$.step')=?").get(c.id, s.position) as any).n),
   }));
-  return { id: c.id, name: c.name, status: c.status, settings: c.settings, createdBy: c.created_by, updatedAt: c.updated_at, steps, stats: stats(store, c.id) };
+  return { id: c.id, name: c.name, status: c.status, onHold: onHold(c), settings: c.settings, createdBy: c.created_by, updatedAt: c.updated_at, steps, stats: stats(store, c.id) };
 }
 
 export function enrollments(store: Store, w: string, campaignId: number, q: { status?: unknown; offset?: unknown }) {

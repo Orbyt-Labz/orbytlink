@@ -9,6 +9,7 @@
 //   seo_prompts / seo_ai_runs / seo_ai_answers   AI visibility: prompts, runs, each engine's answer
 // The background work (scheduled rank checks and AI runs, collecting queued checks) is engine.ts;
 // the routes are http.ts; the agent tool is tools.ts.
+import { requirePlan } from "../limits.js";
 import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
 import { DAY, cleanDomain, dfs, fail, instantPrice, items, num, source, type Ctx } from "./dfs.js";
@@ -285,6 +286,7 @@ export function updateProject(store: Store, i: Identity, id: unknown, input: Rec
   if (input.rank_schedule !== undefined) {
     const s = str(input.rank_schedule);
     if (!["off", "daily", "weekly"].includes(s)) throw fail("rank_schedule is off, daily or weekly.", 400);
+    if (s !== "off" && s !== p.rank_schedule) requirePlan(store, w, "seo.schedules");
     set.rank_schedule = s;
     set.rank_next_at = s === "off" ? null : now() + 60_000;
     set.schedule_user = i.user;
@@ -302,6 +304,7 @@ export function updateProject(store: Store, i: Identity, id: unknown, input: Rec
   if (input.ai_schedule !== undefined) {
     const s = str(input.ai_schedule);
     if (!["off", "weekly"].includes(s)) throw fail("ai_schedule is off or weekly.", 400);
+    if (s !== "off" && s !== p.ai_schedule) requirePlan(store, w, "seo.schedules");
     set.ai_schedule = s;
     set.ai_next_at = s === "off" ? null : now() + 60_000;
     set.schedule_user = i.user;
@@ -310,6 +313,7 @@ export function updateProject(store: Store, i: Identity, id: unknown, input: Rec
   if (input.audit_schedule !== undefined) {
     const s = str(input.audit_schedule);
     if (!["off", "weekly", "monthly"].includes(s)) throw fail("audit_schedule is off, weekly or monthly.", 400);
+    if (s !== "off" && s !== p.audit_schedule) requirePlan(store, w, "seo.schedules");
     set.audit_schedule = s;
     set.audit_next_at = s === "off" ? null : now() + 60_000;
     set.schedule_user = i.user;

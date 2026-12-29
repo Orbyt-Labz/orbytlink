@@ -112,6 +112,7 @@ export function PlanSettings({ call, canConfigure, onChanged }: { call: Call; ca
             {data.canSubscribe
               ? <button className="primary" disabled={!canConfigure || !!busy} onClick={() => run(p.id, () => call("/billing/subscribe", { plan: p.id }))}>{busy === p.id ? "Opening…" : `Subscribe to ${p.name}`}</button>
               : <small>Plans can't be bought on this OrbytLink server yet.</small>}
+            {data.payg && !s && <small>Everything else works without a plan: you pay for data and AI models from credit you add.</small>}
             <small>{canConfigure ? "Paid by card in US dollars on Dodo Payments' secure page. Tax is added where it applies. Cancel any time." : "Only workspace admins can manage the plan."}{data.testMode ? " Test mode: no real money moves." : ""}</small>
           </div>
         </section>

@@ -1,3 +1,6 @@
+import { READ as SEO_READS } from "./seo/tools.js";
+import { billingSince, mayUse, pausedWork, requirePlan } from "./limits.js";
+import { billingEnabled } from "./plans.js";
 import express, {
   type Request,
   type Response,
@@ -279,6 +282,14 @@ export function createApp(
   // The operator's admin portal (/admin); a 404 to everyone else.
   configureAdmin(app, store);
   const identity = (res: Response) => res.locals.identity as Identity;
+  if (billingEnabled()) billingSince(store);
+  // Without pay as you go a workspace needs a plan to do anything but look, delete, stop things, block
+  // an address, pay and manage its people (those routes are above). Agents get the same answer from each tool (gateway.ts).
+  app.use("/api", (req, res, next) => {
+    if (["GET", "HEAD", "DELETE"].includes(req.method) || /^\/(billing|settings|account|outreach\/suppression)(\/|$)|^\/outreach\/campaigns\/\d+\/status$|\/cancel$/.test(req.path) || (req.path.startsWith("/seo/do/") && SEO_READS.has(req.path.slice(8)))) return next();
+    requirePlan(store, identity(res).workspace);
+    next();
+  });
   const permit =
     (permission: string) =>
     (_req: Request, res: Response, next: NextFunction) => {
@@ -317,7 +328,7 @@ export function createApp(
           .slice(0, 50),
         workflowEngine: { durable: durableReady() },
         ai: aiSummary(store, i.workspace),
-        billing: billingState(store, i.workspace),
+        billing: { ...billingState(store, i.workspace), usable: mayUse(store, i.workspace), paused: pausedWork(store, i.workspace) },
         browser: { ...browserSummary(store), configured: browserConfigured(store, i.workspace), devices: deviceSummary(store, i.workspace) },
         // Only the server's operators see the admin portal link.
         ...(isOperator(store, i) ? { operator: true } : {}),
@@ -931,5 +942,5 @@ export function errorHandler(error: any, req: Request, res: Response, _next: Nex
             : status >= 500
               ? "Something went wrong on the server. It has been logged."
               : "Request failed. Check input and configuration.";
-  res.status(status).json({ error: message });
+  res.status(status).json({ error: message, ...(error?.needsPlan ? { needsPlan: true } : {}) });
 }

@@ -6,6 +6,7 @@
 //    a restart (its answers wait as rows until done);
 //  - schedules: daily or weekly rank checks and weekly AI runs, as the person who set them up;
 //  - housekeeping: stale audits, old cache.
+import { mayUse } from "../limits.js";
 import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
 import type { ServiceAdapters } from "../adapters.js";
@@ -539,6 +540,8 @@ async function runSchedules(store: Store, services: ServiceAdapters) {
     .prepare("SELECT * FROM seo_projects WHERE deleted_at IS NULL AND ((rank_schedule<>'off' AND rank_next_at<=?) OR (ai_schedule<>'off' AND ai_next_at<=?) OR (audit_schedule<>'off' AND audit_next_at<=?))")
     .all(t, t, t) as any[];
   for (const row of due) {
+    // Left due: each check runs once when the plan is back.
+    if (!mayUse(store, row.workspace, "seo.schedules")) continue;
     const identity = identityFor(store, row.schedule_user, row.workspace);
     const setError = (m: string) => store.db.prepare("UPDATE seo_projects SET schedule_error=? WHERE id=?").run(m.slice(0, 300), row.id);
     if (row.rank_schedule !== "off" && row.rank_next_at <= t) {

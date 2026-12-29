@@ -1,3 +1,4 @@
+import { limitMessage, mayUse } from "./limits.js";
 import { checkService, chargeService } from "./service-charges.js";
 import { API_CALL, MCP_CALL } from "./catalog.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -292,6 +293,7 @@ async function handleCall(store: Store, services: ServiceAdapters, identity: Ide
 // The gateway's own tools that do work (SEO, outreach, docs) are recorded too: workflows can call them.
 const recorded = (name: string) => !name.startsWith("orbytlink__") || [API_REQUEST_TOOL, AI_TOOL, BROWSER_TOOL, SCRAPE_TOOL, MAPS_TOOL, INSTANT_CALL].includes(name) || /^orbytlink__(seo|outreach|doc_(create|edit|share|comment))$/.test(name);
 async function callTool(store: Store, services: ServiceAdapters, identity: Identity, name: string, args: Record<string, unknown>) {
+  if (!mayUse(store, identity.workspace)) return toolText(limitMessage(), true);
   const result: any = await runTool(store, services, identity, name, args);
   if (!recorded(name)) return result;
   const text = Array.isArray(result?.content) ? result.content.filter((c: any) => c?.type === "text").map((c: any) => c.text).join("\n") : "";
@@ -981,7 +983,7 @@ async function callOwnTool(store: Store, services: ServiceAdapters, identity: Id
     // Something nobody has connected may still be doable now, pay per call.
     const missing = Array.isArray(out.results) && !out.results.some((r: any) => /connected/i.test(String(r.status)) && !/not connected/i.test(String(r.status)));
     const p = payPerUse(store, w);
-    const now = missing && (p.instant || p.scrape) ? { orNow: `No account needed: ${[p.instant ? `${INSTANT_SEARCH} may have a ready tool for this job (pay per call from the workspace's credit, price shown)` : "", p.scrape ? `${SCRAPE_TOOL} reads public pages` : ""].filter(Boolean).join("; ")}. Offer it alongside the connect link.` } : {};
+    const now = missing && (p.instant || p.scrape) ? { orNow: `No account needed: ${[p.instant ? `${INSTANT_SEARCH} may have a ready tool for this job (priced per call, from the workspace's credit)` : "", p.scrape ? `${SCRAPE_TOOL} reads public pages` : ""].filter(Boolean).join("; ")}. Offer it alongside the connect link.` } : {};
     return toolText(JSON.stringify({ ...out, ...now }, null, 1));
   }
   if (name === INSTANT_SEARCH || name === INSTANT_GET || name === INSTANT_CALL) {

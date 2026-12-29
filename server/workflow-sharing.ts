@@ -1,3 +1,4 @@
+import { requirePlan } from "./limits.js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Row, Store } from "./store.js";
@@ -265,6 +266,7 @@ export function updateInstall(store: Store, identity: Identity, install: Row, in
   if ("error" in opened && opened.error) throw fail(opened.error, 409);
   const wf = (opened as { workflow: Row }).workflow;
   if (data.schedule) {
+    if (JSON.stringify(data.schedule) !== JSON.stringify(install.schedule)) requirePlan(store, w, "workflows.schedules");
     if (wf.steps.some((s: Row) => s.tool === JUDGE && (s.mode || wf.judgment) !== "ai")) throw fail("This workflow asks a person to decide, so it can't run on a schedule.", 409);
     for (const i of wf.inputs || []) if (i.required && !String(data.schedule.inputs?.[i.name] ?? data.defaults?.[i.name] ?? install.defaults?.[i.name] ?? "").trim()) throw fail(`A scheduled run needs a value for "${i.name}".`);
   }

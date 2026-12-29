@@ -102,7 +102,11 @@ export async function api(
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Request failed");
+  if (!response.ok) {
+    // A feature that needs a plan: the app shows what it needs and a way to it (App, PlanNeeded).
+    if (data.needsPlan) window.dispatchEvent(new CustomEvent("orbytlink:needs-plan", { detail: data.error }));
+    throw new Error(data.error || "Request failed");
+  }
   return data;
 }
 // An agent's sign-in request (#authorize=<id> from /oauth/authorize) is kept across sign-in,
@@ -277,6 +281,37 @@ function Field({
       {children}
       {hint && <small>{hint}</small>}
     </label>
+  );
+}
+const openPlan = () => {
+  if (location.hash === "#plan") window.dispatchEvent(new HashChangeEvent("hashchange"));
+  else location.hash = "plan";
+};
+// What is on hold because the workspace has no plan, on every page; and the dialog when something
+// just asked for needs one.
+function PlanNotice({ billing }: { billing?: Data }) {
+  const [needs, setNeeds] = useState("");
+  useEffect(() => {
+    const show = (e: Event) => setNeeds((e as CustomEvent<string>).detail);
+    window.addEventListener("orbytlink:needs-plan", show);
+    return () => window.removeEventListener("orbytlink:needs-plan", show);
+  }, []);
+  const paused: string[] = billing?.paused || [];
+  const text = billing?.usable === false
+    ? "This workspace needs a plan. You can look at everything you made, and it is kept."
+    : paused.length
+      ? `On hold until this workspace has a plan: ${paused.map((p, n) => (n ? p[0].toLowerCase() + p.slice(1) : p)).join(", ")}. Nothing is deleted, and it carries on when the plan is on.`
+      : "";
+  return (
+    <>
+      {text && <div className="plan-notice" role="status"><span>{text}</span><button className="secondary compact" onClick={openPlan}>See plans</button></div>}
+      {needs && (
+        <Modal title="This needs a plan" onClose={() => setNeeds("")}>
+          <p>{needs.replace(/ at https?:\/\/\S+\./, " in Settings.")}</p>
+          <div className="plan-actions"><button className="primary" onClick={() => { setNeeds(""); openPlan(); }}>See plans</button></div>
+        </Modal>
+      )}
+    </>
   );
 }
 export function App() {
@@ -764,6 +799,7 @@ export function App() {
           <div><button className="icon-button mobile-menu" onClick={() => setMobile(!mobile)} aria-label="Toggle navigation"><Menu size={20} /></button><span className="topbar-title">{title}</span></div>
         </header>
         <main className="workspace-main">
+          <PlanNotice billing={s.billing} />
           {/* Connect agents opens with its own centred introduction instead of the page heading. */}
           {title !== "Connect agents" && !appOfPage(page) && (
           <div className="page-heading">
@@ -3061,7 +3097,7 @@ function SettingsPage({ state: s, team, busy, canConfigure, appearance, copy, on
         ))}
       </nav>
       <div className="settings-content" role="tabpanel">
-        {active === "ai" && <AiCredit call={api} canConfigure={canConfigure} onSaved={onRefresh} />}
+        {active === "ai" && <AiCredit call={api} canBuy={s.billing?.usable !== false} canConfigure={canConfigure} onSaved={onRefresh} />}
         {active === "plan" && <PlanSettings call={api} canConfigure={canConfigure} onChanged={onRefresh} />}
         {active === "general" && (
           <>

@@ -11,7 +11,7 @@ import { defaultModel } from "../ai-media.js";
 import { origin } from "../mcp-oauth.js";
 import { personIn } from "../codeapps/runner.js";
 import { headerOf, metadata, recent, sendMail } from "./gmail.js";
-import { DAY, addEvent, cleanEmail, mailboxRow, mailboxes, stepsOf, stopEnrollment, suppress, suppressed, token, type Campaign, type Settings, type Window, DEFAULT_SETTINGS } from "./service.js";
+import { DAY, addEvent, cleanEmail, followPlans, mailboxRow, mailboxes, stepsOf, stopEnrollment, suppress, suppressed, token, type Campaign, type Settings, type Window, DEFAULT_SETTINGS } from "./service.js";
 
 const SYNC_MS = 5 * 60_000;
 const PREPARE_LIMIT = 60;
@@ -76,11 +76,12 @@ async function aiEmail(store: Store, c: Campaign, step: { position: number; body
 }
 
 export async function prepare(store: Store, now = Date.now()) {
+  followPlans(store, now);
   // Leads whose next email is due (a day early when emails are reviewed first), without one waiting.
   const due = store.db
     .prepare(
       `SELECT e.*, c.settings, c.created_by, c.workspace cw, c.name cname FROM ob_enrollments e JOIN ob_campaigns c ON c.id=e.campaign_id
-       WHERE e.status='active' AND c.status='active' AND c.deleted_at IS NULL AND e.next_at IS NOT NULL
+       WHERE e.status='active' AND c.status='active' AND c.paused_at IS NULL AND c.deleted_at IS NULL AND e.next_at IS NOT NULL
        AND e.next_at <= ? + CASE WHEN json_extract(c.settings,'$.review')=0 THEN 0 ELSE ${DAY} END
        AND NOT EXISTS (SELECT 1 FROM ob_messages m WHERE m.enrollment_id=e.id AND m.step=e.step AND m.status<>'skipped')
        ORDER BY e.next_at LIMIT ${PREPARE_LIMIT}`,
@@ -140,6 +141,7 @@ export async function prepare(store: Store, now = Date.now()) {
 
 // ── 2. Send ──────────────────────────────────────────────────────────────────
 export async function sendDue(store: Store, now = Date.now()) {
+  followPlans(store, now);
   // Emails left mid-send by a restart may have gone out: never resend them blindly.
   store.db
     .prepare("UPDATE ob_messages SET status='failed', error='Interrupted while sending: check the mailbox''s Sent folder before you retry it.' WHERE status='sending' AND scheduled_at < ?")
@@ -147,7 +149,7 @@ export async function sendDue(store: Store, now = Date.now()) {
   const due = store.db
     .prepare(
       `SELECT m.*, c.settings, c.name cname FROM ob_messages m JOIN ob_campaigns c ON c.id=m.campaign_id
-       WHERE m.status IN ('queued','approved') AND m.scheduled_at <= ? AND c.status='active' AND c.deleted_at IS NULL ORDER BY m.scheduled_at LIMIT 500`,
+       WHERE m.status IN ('queued','approved') AND m.scheduled_at <= ? AND c.status='active' AND c.paused_at IS NULL AND c.deleted_at IS NULL ORDER BY m.scheduled_at LIMIT 500`,
     )
     .all(now) as any[];
   const used = new Set<string>();

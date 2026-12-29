@@ -1,3 +1,4 @@
+import { mayUse, requirePlan } from "./limits.js";
 import { runFunction } from "./functions.js";
 import { READ_NAME } from "./hints.js";
 import { checkService, chargeService } from "./service-charges.js";
@@ -1040,6 +1041,8 @@ export function saveWorkflow(store: Store, identity: Identity, input: unknown, e
   if (existing && !manageable(existing, identity)) throw forbidden("Only an admin or the workflow's owner can change it.");
   if (!admin && data.visibility !== "private") throw forbidden("Only an admin can share a workflow with the workspace. Keep it private.");
   if (!existing && countWorkflows(store, w) >= MAX_WORKFLOWS) throw Object.assign(new Error(`A workspace can hold up to ${MAX_WORKFLOWS} workflows.`), { status: 409 });
+  // A schedule kept as it was can still be saved without the plan (it waits); a new or changed one can't.
+  if (data.schedule && source !== "agent" && JSON.stringify(data.schedule) !== JSON.stringify(existing?.schedule)) requirePlan(store, w, "workflows.schedules");
   const owner = existing?.createdBy ?? identity.user;
   const row = store.put(w, "workflows", {
     ...(existing || {}),
@@ -1130,6 +1133,11 @@ export async function runDueWorkflows(store: Store, services: ServiceAdapters, n
       if (next === undefined) store.db.prepare("DELETE FROM workflow_schedule WHERE workflow_id=? AND next_due=?").run(wf.id, d.next_due);
       else store.db.prepare("UPDATE workflow_schedule SET next_due=? WHERE workflow_id=? AND next_due=?").run(next, wf.id, d.next_due);
     };
+    // Without the plan the time passes and the schedule stays, so it carries on when the plan is back.
+    if (!mayUse(store, d.workspace, "workflows.schedules", now.getTime())) {
+      moveOn();
+      continue;
+    }
     const runId = durableReady() ? `sched-${wf.id}-${d.next_due}` : undefined;
     if (!runId) moveOn();
     const run = (workflow: Row, inputs: Record<string, unknown>, opts: RunOptions = {}) =>

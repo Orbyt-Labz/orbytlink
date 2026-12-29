@@ -6,6 +6,7 @@
 // Steps: find the business on Maps (find_business: name and area → listings with their Maps ids
 // and coordinates), save a grid for a keyword (create_grid), then scan it (scan_grid, or weekly).
 // Each point is one Maps search on the workspace's SEO data source, so a 5×5 scan is 25 searches.
+import { mayUse, requirePlan } from "../limits.js";
 import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
 import type { ServiceAdapters } from "../adapters.js";
@@ -134,6 +135,7 @@ export function updateGrid(store: Store, i: Identity, id: unknown, input: Record
   if (input.schedule !== undefined) {
     const s = str(input.schedule);
     if (!["off", "weekly"].includes(s)) throw fail("schedule is off or weekly.", 400);
+    if (s !== "off" && s !== g.schedule) requirePlan(store, i.workspace, "seo.schedules");
     set.schedule = s;
     set.next_at = s === "off" ? null : now() + 60_000;
     set.schedule_user = i.user;
@@ -257,6 +259,8 @@ export function localTick(store: Store, services: ServiceAdapters, personIn: (st
   store.db.prepare("UPDATE seo_local_scans SET status='failed', error='The scan was interrupted (the server restarted). Run it again.', finished_at=? WHERE status='running' AND started_at < ?").run(now(), now() - 30 * 60_000);
   const due = store.db.prepare("SELECT * FROM seo_local_grids WHERE deleted_at IS NULL AND schedule<>'off' AND next_at<=?").all(now()) as any[];
   for (const g of due) {
+    // Left due: it runs once when the plan is back.
+    if (!mayUse(store, g.workspace, "seo.schedules")) continue;
     store.db.prepare("UPDATE seo_local_grids SET next_at=? WHERE id=?").run(now() + 7 * DAY, g.id);
     const identity = g.schedule_user ? personIn(store, g.schedule_user, g.workspace) : undefined;
     if (!identity) {

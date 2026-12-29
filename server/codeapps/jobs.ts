@@ -1,3 +1,4 @@
+import { mayUse } from "../limits.js";
 import { randomUUID } from "node:crypto";
 import type { Store } from "../store.js";
 import type { ServiceAdapters } from "../adapters.js";
@@ -210,6 +211,7 @@ function enqueueSchedules(store: Store, now: number) {
     .prepare("SELECT i.app_id, i.workspace, i.run_as, a.live_version FROM code_app_installs i JOIN code_apps a ON a.id=i.app_id WHERE a.deleted_at IS NULL AND a.live_version IS NOT NULL")
     .all() as { app_id: string; workspace: string; run_as: string; live_version: number }[];
   for (const r of rows) {
+    if (!mayUse(store, r.workspace)) continue;
     const meta = versionMeta(store, r.app_id, r.live_version);
     for (const s of meta?.schedules ?? []) {
       const slot = slotOf(s, now);
