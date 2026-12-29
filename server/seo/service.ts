@@ -100,6 +100,8 @@ CREATE INDEX IF NOT EXISTS seo_ai_answers_run ON seo_ai_answers(run_id, status);
   // Rank checks on both devices: desktop in position/previous/best/url, mobile in m_*.
   addColumn("seo_ranks", "device", "TEXT NOT NULL DEFAULT 'desktop'");
   addColumn("seo_rank_tasks", "device", "TEXT NOT NULL DEFAULT 'desktop'");
+  // The last check found results whose site is unknown, so the position (if any) is the one from before.
+  for (const c of ["unsure", "m_unsure"]) addColumn("seo_keywords", c, "INTEGER NOT NULL DEFAULT 0");
   for (const c of ["m_position INTEGER", "m_previous INTEGER", "m_best INTEGER", "m_url TEXT"]) addColumn("seo_keywords", c.split(" ")[0], c.split(" ")[1]);
   // Audits: Lighthouse on the top pages, a path scope and excluded paths; scheduled audits.
   addColumn("seo_audits", "lighthouse", "INTEGER NOT NULL DEFAULT 0");
@@ -416,11 +418,11 @@ export async function keywordMetrics(ctx: Ctx, input: Record<string, unknown>) {
 const ctx_dfs = (ctx: Ctx, path: string, body: Record<string, unknown>, ttl = RESEARCH_TTL) => dfs(ctx, path, [body], { cacheFor: ttl });
 
 // ── Google results for one keyword ───────────────────────────────────────────
-export type SerpRow = { rank: number | null; type: string; title: string; url: string; domain: string; description: string };
+export type SerpRow = { rank: number | null; type: string; title: string; url: string; domain: string; description: string; unknownAddress?: boolean };
 export function serpRows(result: any[]): { rows: SerpRow[]; features: string[]; total: number | null } {
   const r0 = result?.[0] ?? {};
   const rows: SerpRow[] = items(result)
-    .filter((it: any) => it && (it.url || it.type === "ai_overview" || it.type === "people_also_ask"))
+    .filter((it: any) => it && (it.url || it.domain || it.unknownAddress || it.type === "ai_overview" || it.type === "people_also_ask"))
     .map((it: any) => ({
       rank: num(it.rank_group) ?? num(it.rank_absolute),
       type: String(it.type ?? ""),
@@ -428,6 +430,8 @@ export function serpRows(result: any[]): { rows: SerpRow[]; features: string[]; 
       url: str(it.url, 1000),
       domain: str(it.domain, 200),
       description: str(it.description, 400),
+      // The site behind Google's link couldn't be found (addresses.ts).
+      ...(it.unknownAddress ? { unknownAddress: true } : {}),
     }));
   return { rows, features: Array.isArray(r0.item_types) ? r0.item_types.map(String) : [], total: num(r0.se_results_count) };
 }
@@ -442,7 +446,7 @@ export async function serp(ctx: Ctx, input: Record<string, unknown>) {
   const out = serpRows(r.result);
   const target = project?.domain;
   const mine = target ? out.rows.find((x) => x.type === "organic" && sameSiteLoose(x.domain, target)) : undefined;
-  return { keyword, market: market({ location_code: loc, language_code: lang }), device, ...out, position: mine?.rank ?? null, cost: r.cost, cached: r.cached };
+  return { keyword, market: market({ location_code: loc, language_code: lang }), device, ...out, position: mine?.rank ?? null, ...(target && !mine && out.rows.some((x) => x.type === "organic" && x.unknownAddress) ? { positionUnsure: "Some results' sites couldn't be identified, so this doesn't mean the site isn't ranking." } : {}), cost: r.cost, cached: r.cached };
 }
 const sameSiteLoose = (d: string, target: string) => {
   const x = cleanDomain(d);

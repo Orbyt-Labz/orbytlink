@@ -837,11 +837,12 @@ function SerpModal({ keyword, p, act, onClose }: { keyword: string; p: Data; act
         {err ? <div className="error">{err}</div> : !r ? <Loading /> : (
           <>
             {r.features.length > 0 && <p className="muted seo-features">On the page: {r.features.map((f: string) => f.replace(/_/g, " ")).join(", ")}</p>}
+            {r.positionUnsure && <p className="muted">{r.positionUnsure}</p>}
             <ol className="seo-serp">
-              {r.rows.filter((x: Data) => x.url).map((x: Data, i: number) => (
+              {r.rows.filter((x: Data) => x.title).map((x: Data, i: number) => (
                 <li key={i} className={x.domain && (x.domain === p.domain || x.domain.endsWith(`.${p.domain}`)) ? "mine" : ""}>
                   <span className="seo-rank">{x.type === "organic" ? x.rank : x.type.replace(/_/g, " ")}</span>
-                  <div><Ext href={x.url}>{x.title || x.url}</Ext><small>{x.domain}{pathOf(x.url) !== "/" ? pathOf(x.url) : ""}</small></div>
+                  <div>{x.url || x.domain ? <Ext href={x.url || `https://${x.domain}/`}>{x.title}</Ext> : x.title}<small>{x.domain || "address unknown"}{x.url && pathOf(x.url) !== "/" ? pathOf(x.url) : ""}</small></div>
                 </li>
               ))}
             </ol>
@@ -982,9 +983,9 @@ function RankingsView({ p, base, act, refresh, notify, setError }: Ctx & { p: Da
                     {kws.map((k) => (
                       <tr key={k.id} onClick={() => setOpen(k)}>
                         <td><span className="docs-title">{k.keyword}</span></td>
-                        <td>{k.position ?? (k.checked_at ? <span className="muted">Not in top {p.rank_depth}</span> : "–")}</td>
+                        <td>{k.position ?? (k.unsure ? <span className="muted" title="Google hid the address of some results in the last check, so it isn’t known whether your site was among them.">Unknown</span> : k.checked_at ? <span className="muted">Not in top {p.rank_depth}</span> : "–")}</td>
                         <td><Change v={k.change} /></td>
-                        {both && <><td>{k.m_position ?? (k.checked_at ? <span className="muted">Not in top {p.rank_depth}</span> : "–")}</td><td><Change v={k.m_change} /></td></>}
+                        {both && <><td>{k.m_position ?? (k.m_unsure ? <span className="muted">Unknown</span> : k.checked_at ? <span className="muted">Not in top {p.rank_depth}</span> : "–")}</td><td><Change v={k.m_change} /></td></>}
                         <td>{k.best ?? "–"}</td>
                         <td>{n(k.volume)}</td>
                         <td>{k.url ? <Ext href={k.url}>{pathOf(k.url)}</Ext> : "–"}</td>
@@ -1723,7 +1724,7 @@ function AiView({ p, base, act, refresh, notify, setError }: Ctx & { p: Data }) 
         <>
           {v.run && (
             <Stats
-              items={v.engines.map((e: Data) => [e.name, e.answers ? `${Math.round((e.mentioned / e.answers) * 100)}%` : "–", `mentioned in ${e.mentioned} of ${e.answers}, cited in ${e.cited}${e.failed ? `, ${e.failed} failed` : ""}`] as [string, ReactNode, string])}
+              items={v.engines.map((e: Data) => [e.name, e.answers ? `${Math.round((e.mentioned / e.answers) * 100)}%` : "–", `mentioned in ${e.mentioned} of ${e.answers}, cited in ${e.cited}${e.citedUnknown ? ` (${e.citedUnknown} unclear)` : ""}${e.failed ? `, ${e.failed} failed` : ""}`] as [string, ReactNode, string])}
             />
           )}
           {v.runs.filter((r: Data) => r.status === "done").length > 1 && <AiTrend runs={v.runs} engines={engines} />}
@@ -2028,7 +2029,7 @@ function AnswerModal({ id, act, base, onClose }: { id: number; act: Ctx["act"]; 
   }, [id]);
   const engine = base.engines.find((e: Data) => e.id === a?.engine)?.name ?? "";
   return (
-    <Modal title={a?.prompt ?? "Answer"} subtitle={a ? `${engine}: ${a.mentioned ? "mentions you" : "doesn't mention you"}${a.cited ? ", cites your site" : ""}.` : undefined} wide onClose={onClose}>
+    <Modal title={a?.prompt ?? "Answer"} subtitle={a ? `${engine}: ${a.mentioned ? "mentions you" : "doesn't mention you"}${a.cited ? ", cites your site" : a.cited === null ? ", and some of its sources couldn’t be identified" : ""}.` : undefined} wide onClose={onClose}>
       <div className="form-body">
         {!a ? <Loading /> : (
           <>
@@ -2036,7 +2037,7 @@ function AnswerModal({ id, act, base, onClose }: { id: number; act: Ctx["act"]; 
             {a.sources?.length > 0 && (
               <div className="seo-sources">
                 <strong>Sources</strong>
-                <ol>{a.sources.map((s: Data) => <li key={s.url}><Ext href={s.url}>{s.title || s.domain}</Ext> <small>{s.domain}</small></li>)}</ol>
+                <ol>{a.sources.map((s: Data) => <li key={s.url || `${s.domain} ${s.title}`}>{s.url || s.domain ? <Ext href={s.url || `https://${s.domain}/`}>{s.title || s.domain}</Ext> : s.title} <small>{s.domain || "address unknown"}</small></li>)}</ol>
               </div>
             )}
           </>

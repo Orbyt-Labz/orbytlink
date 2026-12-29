@@ -402,7 +402,7 @@ describe("rank tracking", () => {
 
   it("finds the site in a result page, subdomains included, not look-alikes", () => {
     const page = [{ item_types: ["featured_snippet", "organic"], items: [{ type: "organic", rank_group: 1, domain: "notbean.example" }, { type: "featured_snippet", rank_group: 2, domain: "shop.bean.example", url: "https://shop.bean.example/x" }] }];
-    expect(rankIn(page, "bean.example")).toEqual({ position: 2, url: "https://shop.bean.example/x", features: ["featured_snippet", "organic"] });
+    expect(rankIn(page, "bean.example")).toMatchObject({ position: 2, url: "https://shop.bean.example/x", features: ["featured_snippet", "organic"] });
     expect(rankIn([{ items: [] }], "bean.example").position).toBeNull();
   });
 });
@@ -421,8 +421,8 @@ describe("AI visibility", () => {
     const v = (await seo("ai_visibility", { project: p.id })).data;
     expect(v.run).toMatchObject({ status: "done", pending: 0, total: 2 });
     expect(v.engines).toEqual([
-      { engine: "chatgpt", name: "ChatGPT", answers: 1, mentioned: 1, cited: 1, failed: 0 },
-      { engine: "google_ai_overview", name: "Google AI Overview", answers: 1, mentioned: 0, cited: 0, failed: 0 },
+      { engine: "chatgpt", name: "ChatGPT", answers: 1, mentioned: 1, cited: 1, failed: 0, citedUnknown: 0 },
+      { engine: "google_ai_overview", name: "Google AI Overview", answers: 1, mentioned: 0, cited: 0, failed: 0, citedUnknown: 0 },
     ]);
     expect(v.competitors).toEqual([
       { domain: "bean.example", own: true, mentioned: 1, cited: 1, share: 50 },

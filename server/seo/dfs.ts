@@ -14,6 +14,7 @@ import type { ServiceAdapters } from "../adapters.js";
 import { callGatewayTool, gatewayTools } from "../gateway.js";
 import { callInstant, instantConfigured, instantEndpoint } from "../instant.js";
 import { aiSummary, creditLink } from "../ai.js";
+import { askForAddresses, realAddresses } from "./addresses.js";
 
 export const fail = (message: string, status = 409) => Object.assign(new Error(message), { status, safe: true });
 export const HOUR = 3_600_000;
@@ -144,12 +145,13 @@ export type RequestOpts = {
 export async function dfs(ctx: Ctx, path: string, body?: unknown[], opts: RequestOpts = {}): Promise<Answer> {
   const { store, services, identity } = ctx;
   const w = identity.workspace;
+  body = askForAddresses(path, body);
   const method = opts.method ?? (body ? "POST" : "GET");
   const key = keyOf(method, path, body);
   if (opts.cacheFor) {
     const hit = store.db.prepare("SELECT data, created_at FROM seo_cache WHERE workspace=? AND key=?").get(w, key) as { data: string; created_at: number } | undefined;
     if (hit && hit.created_at > Date.now() - opts.cacheFor) {
-      const tasks = JSON.parse(hit.data) as Task[];
+      const tasks = realAddresses(JSON.parse(hit.data) as Task[]);
       return { tasks, result: tasks[0]?.result ?? [], cost: 0, cached: true };
     }
   }
@@ -168,7 +170,7 @@ export async function dfs(ctx: Ctx, path: string, body?: unknown[], opts: Reques
   } else throw fail(src.hint, 412);
   if (cost > 0) store.db.prepare("INSERT INTO seo_spend(workspace,path,cost,user,at) VALUES(?,?,?,?,?)").run(w, path.slice(0, 200), cost, identity.user, Date.now());
   if (env.status_code !== 20000) throw fail(explain(env.status_code, env.status_message, src.via), env.status_code === 40200 || env.status_code === 40210 ? 402 : 502);
-  const tasks: Task[] = Array.isArray(env.tasks) ? env.tasks : [];
+  const tasks: Task[] = realAddresses(Array.isArray(env.tasks) ? env.tasks : []);
   const first = tasks[0];
   // Batches (task_post) report each task on its own; the caller reads them.
   if (tasks.length === 1 && first) {

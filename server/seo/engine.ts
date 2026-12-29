@@ -87,12 +87,21 @@ export function rankIn(result: any[], domain: string) {
   const target = cleanDomain(domain);
   const hit = list.find((it: any) => (it?.type === "organic" || it?.type === "featured_snippet") && sameSite(it.domain ?? it.url, target));
   const features: string[] = Array.isArray(result?.[0]?.item_types) ? result[0].item_types.map(String) : [];
-  return { position: hit ? (num(hit.rank_group) ?? num(hit.rank_absolute)) : null, url: hit ? String(hit.url ?? "") : null, features };
+  // Not found, but some results' sites are unknown: that isn't "not ranking".
+  const unsure = !hit && list.some((it: any) => it?.type === "organic" && it.unknownAddress);
+  return { position: hit ? (num(hit.rank_group) ?? num(hit.rank_absolute)) : null, url: hit ? String(hit.url || "") || null : null, features, unsure };
 }
 
-function saveRank(store: Store, task: { keyword_id: number; project_id: number; device?: string }, found: { position: number | null; url: string | null; features: string[] }) {
+function saveRank(store: Store, task: { keyword_id: number; project_id: number; device?: string }, found: { position: number | null; url: string | null; features: string[]; unsure?: boolean }) {
   const t = Date.now();
   const device = task.device === "mobile" ? "mobile" : "desktop";
+  const column = device === "mobile" && (store.db.prepare("SELECT rank_device FROM seo_projects WHERE id=?").get(task.project_id) as any)?.rank_device === "both" ? "m_unsure" : "unsure";
+  store.db.prepare(`UPDATE seo_keywords SET ${column}=? WHERE id=?`).run(found.unsure ? 1 : 0, task.keyword_id);
+  if (found.unsure) {
+    // Keep the last known position (and its date) rather than record a drop that may not have happened.
+    store.db.prepare("UPDATE seo_projects SET rank_checked_at=? WHERE id=?").run(t, task.project_id);
+    return;
+  }
   store.db.prepare("INSERT INTO seo_ranks(keyword_id,project_id,position,url,features,checked_at,device) VALUES(?,?,?,?,?,?,?)").run(task.keyword_id, task.project_id, found.position, found.url, JSON.stringify(found.features), t, device);
   // With both devices, mobile goes in the m_* columns; otherwise the one device is "the" position.
   const both = (store.db.prepare("SELECT rank_device FROM seo_projects WHERE id=?").get(task.project_id) as any)?.rank_device === "both";
@@ -265,7 +274,9 @@ async function bodyFor(ctx: Ctx, engine: Engine, p: Project, prompt: string) {
   const base = { keyword: prompt.replace(/%/g, "%25").replace(/\+/g, "%2B"), location_code: p.location_code, language_code: langFor(engine, p.language_code) };
   return engine === "google_ai_overview" ? { ...base, depth: 10, load_async_ai_overview: true } : base;
 }
-type Source = { url: string; title: string; domain: string };
+type Source = { url: string; title: string; domain: string; unknownAddress?: boolean };
+// Whether an answer cites a site: null when it cites pages whose site is unknown and none known to be it.
+export const citedIn = (sources: Source[], domain: string) => (sources.some((s) => sameSite(s.domain, domain)) ? true : sources.some((s) => s.unknownAddress) ? null : false);
 export function answerOf(engine: Engine, result: any[]): { text: string; sources: Source[] } {
   const r0 = result?.[0] ?? {};
   let text = "";
@@ -289,9 +300,13 @@ export function answerOf(engine: Engine, result: any[]): { text: string; sources
   const sources: Source[] = [];
   for (const s of raw) {
     const url = String(s?.url ?? "").trim();
-    if (!/^https?:\/\//.test(url) || seen.has(url)) continue;
-    seen.add(url);
-    sources.push({ url: url.slice(0, 1000), title: String(s?.title ?? "").slice(0, 200), domain: cleanDomain(url) });
+    const title = String(s?.title ?? "").slice(0, 200);
+    // Without the page's address (addresses.ts) a source is known by its site and title.
+    const site = /^https?:\/\//.test(url) ? cleanDomain(url) : s?.unknownAddress || s?.domain ? cleanDomain(s.domain) : null;
+    const key = url || `${site} ${title}`;
+    if (site === null || seen.has(key)) continue;
+    seen.add(key);
+    sources.push({ url: url.slice(0, 1000), title, domain: site, ...(site ? {} : { unknownAddress: true }) });
     if (sources.length >= 40) break;
   }
   return { text: text.slice(0, 20_000), sources };
@@ -354,13 +369,13 @@ export async function processAi(store: Store, services: ServiceAdapters, max = 3
       const { text, sources } = answerOf(engine, r.result);
       const names = brandNames(p.domain, p.brands);
       const mentioned = mentions(text, names);
-      const cited = sources.some((s) => sameSite(s.domain, p.domain));
+      const cited = citedIn(sources, p.domain);
       const others = p.competitors
         .map((d) => ({ domain: d, mentioned: mentions(text, brandNames(d)), cited: sources.some((s) => sameSite(s.domain, d)) }))
         .filter((o) => o.mentioned || o.cited);
       store.db
         .prepare("UPDATE seo_ai_answers SET status=?, mentioned=?, cited=?, others=?, answer=?, sources=?, error=NULL, done_at=? WHERE id=?")
-        .run(text ? "done" : "empty", mentioned ? 1 : 0, cited ? 1 : 0, JSON.stringify(others), text, JSON.stringify(sources), Date.now(), a.id);
+        .run(text ? "done" : "empty", mentioned ? 1 : 0, cited === null ? null : cited ? 1 : 0, JSON.stringify(others), text, JSON.stringify(sources), Date.now(), a.id);
       store.db.prepare("UPDATE seo_ai_runs SET cost=cost+? WHERE id=?").run(r.cost, a.run_id);
     } catch (error) {
       const message = (error as any)?.safe ? (error as Error).message : "The answer couldn't be fetched.";
@@ -397,15 +412,15 @@ export function aiVisibility(store: Store, w: string, projectId: unknown, runId?
   // The trend: each run's mention and citation rates, overall and per engine.
   const rate = (part: number | null, n: number) => (n ? Math.round(((part || 0) / n) * 100) : null);
   const runs = (store.db.prepare("SELECT id, status, engines, started_at, finished_at, cost FROM seo_ai_runs WHERE project_id=? ORDER BY id DESC LIMIT 26").all(p.id) as any[]).map((r) => {
-    const s = store.db.prepare("SELECT count(*) n, sum(mentioned) m, sum(cited) c FROM seo_ai_answers WHERE run_id=? AND status IN ('done','empty')").get(r.id) as any;
-    const per = store.db.prepare("SELECT engine, count(*) n, sum(mentioned) m, sum(cited) c FROM seo_ai_answers WHERE run_id=? AND status IN ('done','empty') GROUP BY engine").all(r.id) as any[];
+    const s = store.db.prepare("SELECT count(*) n, sum(mentioned) m, sum(cited) c, count(cited) k FROM seo_ai_answers WHERE run_id=? AND status IN ('done','empty')").get(r.id) as any;
+    const per = store.db.prepare("SELECT engine, count(*) n, sum(mentioned) m, sum(cited) c, count(cited) k FROM seo_ai_answers WHERE run_id=? AND status IN ('done','empty') GROUP BY engine").all(r.id) as any[];
     return {
       ...r,
       engines: JSON.parse(r.engines),
       answers: s.n || 0,
       mentionRate: rate(s.m, s.n),
-      citationRate: rate(s.c, s.n),
-      byEngine: Object.fromEntries(per.map((e) => [e.engine, { mentionRate: rate(e.m, e.n), citationRate: rate(e.c, e.n) }])),
+      citationRate: rate(s.c, s.k),
+      byEngine: Object.fromEntries(per.map((e) => [e.engine, { mentionRate: rate(e.m, e.n), citationRate: rate(e.c, e.k) }])),
     };
   });
   if (!run) return { project: p.id, run: null, runs, engines: [], prompts: [], competitors: [] };
@@ -424,6 +439,7 @@ export function aiVisibility(store: Store, w: string, projectId: unknown, runId?
       answers: mine.length,
       mentioned: mine.filter((a) => a.mentioned).length,
       cited: mine.filter((a) => a.cited).length,
+      citedUnknown: mine.filter((a) => a.cited === null).length,
       failed: answers.filter((a) => a.engine === e && a.status === "failed").length,
     };
   });
@@ -447,7 +463,7 @@ export function aiVisibility(store: Store, w: string, projectId: unknown, runId?
   // Gaps: answers that name or cite a competitor but neither name nor cite the site.
   const gapMap = new Map<number, { id: number; prompt: string; engines: { engine: string; answer: number; competitors: string[] }[] }>();
   for (const a of done) {
-    if (a.mentioned || a.cited || !a.others.length) continue;
+    if (a.mentioned || a.cited !== false || !a.others.length) continue;
     const g = gapMap.get(a.prompt_id) ?? { id: a.prompt_id, prompt: String(a.prompt), engines: [] as { engine: string; answer: number; competitors: string[] }[] };
     g.engines.push({ engine: a.engine, answer: a.id, competitors: a.others.map((o: any) => o.domain) });
     gapMap.set(a.prompt_id, g);
@@ -481,11 +497,12 @@ export function promptHistory(store: Store, w: string, projectId: unknown, promp
   }
   const all = [...runs.values()];
   const answered = rows.filter((a) => a.status === "done" || a.status === "empty");
+  const known = answered.filter((a) => a.cited !== null);
   return {
     prompt: q,
     runs: all,
     mentionRate: answered.length ? Math.round((answered.filter((a) => a.mentioned).length / answered.length) * 100) : null,
-    citationRate: answered.length ? Math.round((answered.filter((a) => a.cited).length / answered.length) * 100) : null,
+    citationRate: known.length ? Math.round((known.filter((a) => a.cited).length / known.length) * 100) : null,
   };
 }
 
