@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { vendoredSkills } from '../server/skills-data.ts';
 import { workflowTemplates } from '../src/workflow-templates.ts';
 import { catalog as connectionPresets } from '../src/catalog.ts';
+import { apiPresets } from '../src/api-presets.ts';
 import { brands } from '../src/brand-icons.ts';
 
 function parseCSV(text) {
@@ -51,6 +52,7 @@ const presetCategories = {
   'Project Management': 'Project management',
   'Developer Tools': 'Developer tools',
   'Payments & Finance': 'Payments & finance',
+  'Sales & Leads': 'People & companies',
 };
 for (const preset of connectionPresets) {
   const key = preset.name.toLowerCase();
@@ -60,6 +62,36 @@ for (const preset of connectionPresets) {
     sources: [],
   });
 }
+// The app's ready-made API connections (HubSpot, Pipedrive, Slack and others), same rule.
+const apiCategories = {
+  AI: 'AI & content', Payments: 'Payments & finance', Developer: 'Developer tools', Productivity: 'Project management',
+  Communication: 'Communication', 'CRM & Support': 'CRM & support', Commerce: 'Shopping & marketplaces', Data: 'Maps, travel & weather',
+};
+// The research CSV's own names for apps the catalog already has under another name.
+const sameAs = {
+  Apollo: 'Apollo.io', 'Exa Search': 'Exa', 'Firecrawl Scrape URL': 'Firecrawl', 'Google Maps Geocoding': 'Google Maps',
+  Twitter: 'X (Twitter)', 'Cloudflare Api Key': 'Cloudflare', Gemini: 'Google Gemini',
+};
+for (const name of Object.keys(sameAs)) tools.delete(name.toLowerCase());
+for (const preset of apiPresets) {
+  const key = preset.name.toLowerCase();
+  if (!tools.has(key)) tools.set(key, { name: preset.name, category: apiCategories[preset.category] || preset.category, sources: [] });
+  tools.get(key).description ??= preset.description;
+}
+// Ready: a customer can connect it today by signing in or pasting a key. Anything else needs their own
+// MCP server, API details or developer app, so it is marked "Add your own".
+// Sign-ins that are switched on in production and have been used there, or were checked with the provider.
+const signIns = ['Gmail', 'LinkedIn', 'YouTube', 'Google Search Console', 'Google Analytics (GA4)'];
+const ready = new Set([...connectionPresets.filter(p => p.endpoint && !p.ownClient && !p.hidden), ...apiPresets].map(p => p.name.toLowerCase()).concat(signIns.map(n => n.toLowerCase())));
+for (const [key, tool] of tools) tool.ready = ready.has(key);
+for (const name of signIns) if (!tools.has(name.toLowerCase())) throw new Error(`${name} is not in the tool list`);
+// What people come to do. The page puts these first and can filter by them.
+const jobs = [
+  ['Find customers', t => t.category === 'People & companies' || t.category === 'CRM & support'],
+  ['Run campaigns', t => ['Gmail', 'Resend', 'SendGrid', 'Postmark', 'Mailchimp', 'HubSpot', 'Pipedrive', 'LinkedIn'].includes(t.name) || t.category === 'Advertising & creators'],
+  ['Track SEO and AI search', t => /seo|serp|keyword|search console|analytics|tag manager|ahrefs|semrush|visibility|business profile|cloro/i.test(t.name)],
+];
+for (const tool of tools.values()) tool.jobs = jobs.filter(([, test]) => test(tool)).map(([name]) => name);
 // The app's own one-line description, where the tool is one of its verified connections.
 for (const preset of connectionPresets) tools.get(preset.name.toLowerCase()).description = preset.description;
 const existingLogoScript = fs.readFileSync('landing/catalog-logos.js', 'utf8');
@@ -71,6 +103,7 @@ const brandAliases = {
   Gmail: 'gmail', 'Google Chat': 'google-chat', 'Google Calendar': 'google-calendar',
   'Google Contacts': 'google-people', Notion: 'notion', Linear: 'linear',
   'Atlassian (Jira & Confluence)': 'atlassian', Stripe: 'stripe',
+  ...Object.fromEntries(apiPresets.filter(p => !logos[p.name]).map(p => [p.name, `api-${p.id}`])),
 };
 for (const [name, iconId] of Object.entries(brandAliases)) {
   const icon = brands[iconId];
@@ -84,4 +117,4 @@ const skills = vendoredSkills.map(skill => {
 });
 const workflows = workflowTemplates.map(item => ({ name: item.name, category: 'Workflow templates', description: item.description, steps: item.steps.map(step => ({ app: step.app, label: step.label })) }));
 fs.writeFileSync('landing/catalog-data.js', `// Generated from bundled skills, verified connection presets and workflow templates.\nwindow.orbytCatalog = ${JSON.stringify({ skills, tools: [...tools.values()].map(({ sources, ...tool }) => tool).sort((a,b) => a.name.localeCompare(b.name)), workflows }, null, 2)};\n`);
-console.log(`${skills.length} skills, ${tools.size} tools, ${workflows.length} workflows`);
+console.log(`${skills.length} skills, ${tools.size} tools (${[...tools.values()].filter(t => t.ready).length} ready), ${workflows.length} workflows`);

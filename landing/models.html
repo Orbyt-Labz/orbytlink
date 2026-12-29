@@ -69,11 +69,14 @@
     <a class="brand" href="./#top" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
     <nav class="nav" aria-label="Main">
       <a href="./#how">How it works</a>
+      <a href="/find-customers">Find customers</a>
+      <a href="/run-campaigns">Run campaigns</a>
       <a href="/skills">Skills</a>
       <a href="/tools">Tools</a>
       <a href="/models" aria-current="page">AI models</a>
       <a href="/workflows">Workflows</a>
       <a href="/blog/">Blog</a>
+      <a href="/pricing">Pricing</a>
     </nav>
     <div class="head-actions">
       <a class="login" href="https://app.orbytlink.com/">Log in</a>
@@ -86,13 +89,14 @@
 </header>
 <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">
   <a href="./#how">How it works</a>
-  <a href="./#software">Your software</a>
+  <a href="/find-customers">Find customers</a>
+  <a href="/run-campaigns">Run campaigns</a>
   <a href="/skills">Skills</a>
   <a href="/tools">Tools</a>
   <a href="/models" aria-current="page">AI models</a>
   <a href="/workflows">Workflows</a>
   <a href="/blog/">Blog</a>
-  <a href="./#who">Who it's for</a>
+  <a href="/pricing">Pricing</a>
   <a href="https://app.orbytlink.com/">Log in</a>
 </nav>
 
@@ -103,9 +107,9 @@
 <a class="back-link" href="./">Back to home</a>
 <nav class="catalog-nav" aria-label="Browse catalog">
 <a href="/skills" data-view="skills"><svg aria-hidden="true"><use href="#i-file"/></svg>Skills <span id="skills-count">16</span></a>
-<a href="/tools" data-view="tools"><svg aria-hidden="true"><use href="#i-grid"/></svg>Tools <span id="tools-count">193</span></a>
+<a href="/tools" data-view="tools"><svg aria-hidden="true"><use href="#i-grid"/></svg>Tools <span id="tools-count">210</span></a>
 <a href="/models" data-view="models"><svg aria-hidden="true"><use href="#i-spark"/></svg>AI models <span id="models-count">498</span></a>
-<a href="/workflows" data-view="workflows"><svg aria-hidden="true"><use href="#i-flow"/></svg>Workflows <span id="workflows-count">5</span></a>
+<a href="/workflows" data-view="workflows"><svg aria-hidden="true"><use href="#i-flow"/></svg>Workflows <span id="workflows-count">10</span></a>
 </nav>
 <p class="sidebar-note">Skills guide your agent.<br>Tools do the work.<br>Workflows make it repeatable.</p>
 </aside>
@@ -115,7 +119,7 @@
 <p>This page lists 498 AI models and their usage prices in US dollars, where a public rate is available. It covers text and reasoning, image, video and speech generation, transcription, embeddings, reranking, realtime and evaluation models from creators including OpenAI, Anthropic, Google, Mistral AI and DeepSeek.</p>
 <p>Each row shows the input and output rate and the unit it is charged in, because models are priced in different ways: by tokens, images, seconds or requests. Prices were last updated on 2026-11-04 and are at provider cost, with no markup. Usage is paid from prepaid credit. There is no subscription, and nothing is charged when a model call fails. Workspace admins can set a monthly limit or turn AI models off. See <a href="/pricing">pricing</a> for how credit works, or the <a href="/docs">docs</a> to connect an agent.</p>
 </div><!-- intro:end -->
-<div class="catalog-controls"><div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="catalog-search" type="search" aria-label="Search ai models" placeholder="Search ai models" autocomplete="off"></div><label class="category-field"><span class="sr-only">Category</span><select id="catalog-category" aria-label="Category"><option value="">All categories</option></select></label><label class="category-field" id="provider-filter" hidden><span class="sr-only">Model creator</span><select id="catalog-provider" aria-label="Model creator"><option value="">All creators</option></select></label></div>
+<div class="catalog-controls"><div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="catalog-search" type="search" aria-label="Search ai models" placeholder="Search ai models" autocomplete="off"></div><label class="category-field"><span class="sr-only">Category</span><select id="catalog-category" aria-label="Category"><option value="">All categories</option></select></label><label class="category-field tools-filter" hidden><span class="sr-only">Job</span><select id="catalog-job" aria-label="Job"><option value="">All jobs</option><option>Find customers</option><option>Run campaigns</option><option>Track SEO and AI search</option></select></label><label class="category-field tools-filter" hidden><span class="sr-only">Connection</span><select id="catalog-status" aria-label="Connection"><option value="">Any connection</option><option value="true">Ready</option><option value="false">Add your own</option></select></label><label class="category-field" id="provider-filter" hidden><span class="sr-only">Model creator</span><select id="catalog-provider" aria-label="Model creator"><option value="">All creators</option></select></label></div>
 <p id="model-price-note" class="model-price-note" hidden></p>
 <p id="result-count" class="result-count" role="status" aria-live="polite">498 of 498 models</p>
 <div id="catalog-results" data-view="models"><!-- list:start --><section class="catalog-group model-group"><h2>Text &amp; reasoning</h2><div class="model-table-scroll" tabindex="0" role="region" aria-label="Text &amp; reasoning pricing"><table class="model-table"><caption class="sr-only">Text &amp; reasoning prices in USD. Units are shown with each rate.</caption><thead><tr><th scope="col">Model</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">Other usage</th><th></th></tr></thead><tbody><tr class="model-row"><th scope="row"><span class="model-name">Qwen 3 32B</span><span class="model-meta">Alibaba</span></th><td><span class="rate-value">$0.15</span><small>/ 1M tokens</small></td><td><span class="rate-value">$0.60</span><small>/ 1M tokens</small></td><td><span class="rate-empty" aria-label="Not applicable">—</span></td><td></td></tr>
@@ -621,6 +625,6 @@
 <noscript><p>Enable JavaScript to search and filter this catalog.</p></noscript>
 </main>
 </div>
-<footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav></footer>
+<footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="/find-customers">Find customers</a><a href="/run-campaigns">Run campaigns</a><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav></footer>
 <script src="/ref.js" defer></script>
 </body></html>

@@ -4,7 +4,7 @@
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   const notes = {
     skills: 'These skills are bundled with OrbytLink. Enable them in your workspace to make them available to your agents.',
-    tools: '',
+    tools: 'Ready: sign in or paste a key and it works. Add your own: connect it with your own MCP server, API details or developer app.',
     models: 'Rates shown in USD. Context length, region, service tier, and additional capabilities can change the final price. Open a model for the full published breakdown.',
     workflows: 'These templates ship with OrbytLink. Connect the required apps, review the matched tools and inputs, then enable your workflow.'
   };
@@ -30,11 +30,15 @@
     if (/voice|music/i.test(item.name)) path='M4 10v4 M8 6v12 M12 3v18 M16 7v10 M20 10v4';
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   }
+  // Sales, campaign and search tools come first; every other group follows by name.
+  const first = ['People & companies', 'CRM & support', 'Communication', 'Search & web data', 'Advertising & creators'];
+  const rank = (view, group) => view === 'tools' && first.includes(group) ? first.indexOf(group) : first.length;
   function render(view, items) {
     const grouped = Map.groupBy(items, item => item.category);
-    return [...grouped].sort(([a],[b]) => a.localeCompare(b)).map(([group, entries]) => `<section class="catalog-group"><h2>${escape(group)}<span>${entries.length}</span></h2><div class="catalog-grid">${entries.map(item => {
+    if (view === 'tools') for (const entries of grouped.values()) entries.sort((a, b) => b.ready - a.ready);
+    return [...grouped].sort(([a],[b]) => rank(view, a) - rank(view, b) || a.localeCompare(b)).map(([group, entries]) => `<section class="catalog-group"><h2>${escape(group)}<span>${entries.length}</span></h2><div class="catalog-grid">${entries.map(item => {
       if (view === 'tools') {
-        return `<a class="tool-tile" href="https://app.orbytlink.com/" aria-label="Open workspace for ${escape(item.name)}"><span class="tool-logo">${toolMark(item)}</span><span class="tool-name">${escape(item.name)}</span>${item.description ? `<span class="tool-about">${escape(item.description)}</span>` : ''}</a>`;
+        return `<a class="tool-tile" href="https://app.orbytlink.com/" aria-label="Open workspace for ${escape(item.name)}"><span class="tool-logo">${toolMark(item)}</span><span class="tool-name">${escape(item.name)}</span><span class="tool-status${item.ready ? ' ready' : ''}">${item.ready ? 'Ready' : 'Add your own'}</span>${item.description ? `<span class="tool-about">${escape(item.description)}</span>` : ''}</a>`;
       }
       let detail;
       if (view === 'skills') detail = `<p>${escape(item.description)}</p><p><a href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">Read skill instructions <span class="sr-only">for ${escape(item.name)} (opens in a new tab)</span></a></p>`;

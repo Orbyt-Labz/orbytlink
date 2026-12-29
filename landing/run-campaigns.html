@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run email campaigns from Claude | Orbytlink</title>
+<meta name="description" content="Claude writes an email for each lead and you approve it. Orbytlink sends it from your own Gmail and follows up until they reply.">
+<link rel="canonical" href="https://orbytlink.com/run-campaigns">
+<meta property="og:title" content="Run email campaigns from Claude | Orbytlink">
+<meta property="og:description" content="Claude writes an email for each lead and you approve it. Orbytlink sends it from your own Gmail and follows up until they reply.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://orbytlink.com/run-campaigns">
+<meta property="og:image" content="https://orbytlink.com/og-image.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OrbytLink: the self optimizing workspace for AI agents.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Run email campaigns from Claude | Orbytlink">
+<meta name="twitter:description" content="Claude writes an email for each lead and you approve it. Orbytlink sends it from your own Gmail and follows up until they reply.">
+<meta name="twitter:image" content="https://orbytlink.com/og-image.png?v=2">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cg transform='translate(4 4) scale(0.857)' stroke='%23000' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpolygon points='14,14 14,1 23.19,4.81' fill='%23fff'/%3E%3Cpolygon points='14,14 23.19,4.81 27,14 23.19,23.19 14,27 4.81,23.19 1,14 4.81,4.81 14,1' fill='%23EDF2F5' fill-opacity='.72'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.theme = "light";</script>
+<link rel="stylesheet" href="redesign.css">
+<link rel="stylesheet" href="catalog.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="job.css">
+</head><body class="job">
+<a class="skip-link" href="#content">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 28 28">
+      <g stroke="var(--bg)" stroke-width="1.1" stroke-linejoin="round">
+        <polygon class="mark-a" points="14,14 14,1 23.19,4.81"/>
+        <polygon class="mark-b" points="14,14 23.19,4.81 27,14"/>
+        <polygon class="mark-b" points="14,14 27,14 23.19,23.19"/>
+        <polygon class="mark-b" points="14,14 23.19,23.19 14,27"/>
+        <polygon class="mark-b" points="14,14 14,27 4.81,23.19"/>
+        <polygon class="mark-b" points="14,14 4.81,23.19 1,14"/>
+        <polygon class="mark-b" points="14,14 1,14 4.81,4.81"/>
+        <polygon class="mark-b" points="14,14 4.81,4.81 14,1"/>
+      </g>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 16 16"><path d="M9 1.5 3.5 9h4L7 14.5 12.5 7h-4L9 1.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M3.4 12.6l2.1-2.1M10.5 5.5l2.1-2.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 16 16"><circle cx="4" cy="4" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 6v2a2 2 0 0 0 2 2h4" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5L12.5 5v9.2H4z M9 1.8V5h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./#top" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
+    <nav class="nav" aria-label="Main">
+      <a href="./#how">How it works</a>
+      <a href="/find-customers">Find customers</a>
+      <a href="/run-campaigns" aria-current="page">Run campaigns</a>
+      <a href="/skills">Skills</a>
+      <a href="/tools">Tools</a>
+      <a href="/models">AI models</a>
+      <a href="/workflows">Workflows</a>
+      <a href="/blog/">Blog</a>
+      <a href="/pricing">Pricing</a>
+    </nav>
+    <div class="head-actions">
+      <a class="login" href="https://app.orbytlink.com/">Log in</a>
+      <a class="btn btn-primary" href="https://app.orbytlink.com/">Get started</a>
+      <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav">
+        <svg viewBox="0 0 16 16"><path d="M2.5 5h11M2.5 11h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">
+  <a href="./#how">How it works</a>
+  <a href="/find-customers">Find customers</a>
+  <a href="/run-campaigns" aria-current="page">Run campaigns</a>
+  <a href="/skills">Skills</a>
+  <a href="/tools">Tools</a>
+  <a href="/models">AI models</a>
+  <a href="/workflows">Workflows</a>
+  <a href="/blog/">Blog</a>
+  <a href="/pricing">Pricing</a>
+  <a href="https://app.orbytlink.com/">Log in</a>
+</nav>
+<main id="content" tabindex="-1">
+  <section class="job-hero"><div class="wrap">
+    <h1 class="heading-1">Run campaigns from Claude</h1>
+    <p class="lead-lg">Claude writes an email for each lead. You approve it, and Orbytlink sends it from your own Gmail and follows up until they reply.</p>
+    <a class="btn btn-primary btn-lg" href="https://app.orbytlink.com/">Create your workspace <svg width="20" height="20" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">How it works</h2>
+    <ol class="steps">
+      <li class="step"><span class="n">1</span><h3 class="title-2">Pick a list and say what you offer</h3><p class="body-3">Use a list you built or imported. Tell Claude what you offer and what you want people to do.</p></li>
+      <li class="step"><span class="n">2</span><h3 class="title-2">Approve the emails</h3><p class="body-3">Every email waits in a review queue. Edit it, approve it or skip that person.</p></li>
+      <li class="step"><span class="n">3</span><h3 class="title-2">Orbytlink sends and follows up</h3><p class="body-3">Emails go out from your Gmail in the hours you set. Replies show up in one place.</p></li>
+    </ol>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <div class="job-demo">
+      <div class="term">
+        <div class="ln show"><div class="t ask">Write a campaign for the growth-leads-us list. Hold every email for me.</div></div>
+        <div class="ln show"><span class="k">↳</span><div class="t tool">outreach.create_campaign <span class="arg">three emails</span></div><span class="r ok">done</span></div>
+        <div class="ln show"><span class="k">↳</span><div class="t tool">outreach.add_leads <span class="arg">growth-leads-us</span></div><span class="r ok">done</span></div>
+        <div class="ln show"><span class="k">↳</span><div class="t tool">outreach.start_campaign <span class="arg"></span></div><span class="r wait">waiting for your approval</span></div>
+      </div>
+      <ul class="job-rows">
+        <li><span>jordan@northpine.example.com</span><span>Your onboarding emails</span><span>Needs approval</span></li>
+        <li><span>sam@tallgrass.example.com</span><span>A question about trial signups</span><span>Needs approval</span></li>
+        <li><span>alex@brightloop.example.com</span><span>Growth hiring at Brightloop</span><span>Needs approval</span></li>
+      </ul>
+      <p class="caption-5">Illustration. The people and companies are made up.</p>
+    </div>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">What you control</h2>
+    <div class="job-cards-4">
+        <div class="price-card"><h3 class="title-2">Approval</h3><p class="body-3">Each email waits for a person by default. You can turn review off for a campaign once you trust it.</p></div>
+        <div class="price-card"><h3 class="title-2">Daily limits</h3><p class="body-3">Set how many emails a campaign and each mailbox can send in a day.</p></div>
+        <div class="price-card"><h3 class="title-2">Sending hours</h3><p class="body-3">Choose the days, the hours and the time zone. Nothing goes out outside them.</p></div>
+        <div class="price-card"><h3 class="title-2">Unsubscribes</h3><p class="body-3">Emails carry an unsubscribe link by default. Anyone who uses it goes on your do-not-contact list.</p></div>
+    </div>
+  </div></section>
+  <section class="job-sec"><div class="wrap">
+    <h2 class="heading-3">Follow-ups stop on their own</h2>
+    <div class="job-cards-3">
+        <div class="price-card"><h3 class="title-2">When someone replies</h3><p class="body-3">Their remaining follow-ups are cancelled and the reply is there for you to answer.</p></div>
+        <div class="price-card"><h3 class="title-2">When an email bounces</h3><p class="body-3">The address is marked and left out of later campaigns.</p></div>
+        <div class="price-card"><h3 class="title-2">When someone unsubscribes</h3><p class="body-3">They get nothing more from any campaign in your workspace.</p></div>
+    </div>
+  </div></section>
+  <section class="job-sec"><div class="wrap qa">
+    <h2 class="heading-3">Questions</h2>
+    <div class="qa-list">
+      <details><summary>Which mailboxes can I send from?</summary><p class="body-3">Gmail. You sign in with Google and emails are sent from your own address.</p></details>
+      <details><summary>Can Claude send without me?</summary><p class="body-3">Only if you turn off review for a campaign. With it on, nothing goes out until the email is approved.</p></details>
+      <details><summary>Does each lead get a different email?</summary><p class="body-3">They can. Use one template with details such as first name, or let AI write each email from what is known about the person.</p></details>
+      <details><summary>Where do I read replies?</summary><p class="body-3">In Gmail as usual, and in Outreach in OrbytLink, or ask Claude to read them to you.</p></details>
+      <details><summary>Can I stop a campaign?</summary><p class="body-3">Yes, at any time. Pausing stops new emails, and replies are still recorded.</p></details>
+    </div>
+  </div></section>
+  <section class="end"><div class="wrap"><div class="end-card">
+    <h2 class="heading-2">Write the first campaign with Claude.</h2>
+    <p class="lead-lg">Create a workspace and paste one link into Claude.</p>
+    <a class="btn btn-primary btn-lg" href="https://app.orbytlink.com/">Create your workspace <svg width="20" height="20" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <p class="signup-note">Need people to write to? <a href="/find-customers">See how to find customers</a></p>
+  </div></div></section>
+</main>
+<footer class="catalog-footer"><a class="brand" href="./">OrbytLink</a><span>One place for the work your agents do.</span><nav aria-label="Legal"><a href="/find-customers">Find customers</a><a href="/run-campaigns" aria-current="page">Run campaigns</a><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav></footer>
+<script src="job.js" defer></script>
+<script src="/ref.js" defer></script>
+</body></html>

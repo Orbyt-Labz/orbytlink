@@ -4,7 +4,7 @@
 
 Contact: hello@orbytlink.com
 Product: https://app.orbytlink.com/
-Last updated: 2026-11-07
+Last updated: 2026-12-29
 
 ## What OrbytLink is
 
@@ -21,6 +21,8 @@ OrbytLink is a gateway for AI agents. A team connects each app once (an MCP serv
 ## Key pages
 
 - [Home](https://orbytlink.com/): OrbytLink’s product, workflow, and security overview
+- [Find customers](https://orbytlink.com/find-customers): describe who you sell to and get a saved list of people with work emails
+- [Run campaigns](https://orbytlink.com/run-campaigns): emails written for each lead, approved by you and sent from your own Gmail
 - [Skills and workflows](https://orbytlink.com/skills): bundled agent skills, workflow templates, and tool references
 - [Privacy policy](https://orbytlink.com/privacy): how OrbytLink handles website and account data
 - [Terms of service](https://orbytlink.com/terms): terms for using OrbytLink

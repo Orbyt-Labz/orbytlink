@@ -294,3 +294,19 @@
 /* Hero squares run up behind the floating header (16px gap + 64px bar; 8px + 64px on phones). */
 .hero-grid { top: -80px; height: calc(100% + 80px); }
 @media (max-width: 700px) { .hero-grid { top: -72px; height: calc(100% + 72px); } }
+
+/* What do you want to get done? */
+.jobs { padding-bottom: 0; }
+.job-cards { grid-template-columns: repeat(3, 1fr); margin-top: 40px; }
+.job-cards .what { margin-top: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
+.job-cards .body-3 { margin-top: 12px; }
+@media (max-width: 900px) { .job-cards { grid-template-columns: 1fr; margin-top: 32px; } }
+
+/* Nine links need more room: the menu button takes over earlier. */
+@media (max-width: 1200px) {
+  .nav { display: none; }
+  .menu-btn { display: inline-grid; }
+  .mobile-nav.open { display: flex; position: fixed; inset: 96px 0 0; background: var(--header-bg); backdrop-filter: blur(24px); z-index: 999; padding: 48px 32px; flex-direction: column; gap: 24px; overflow-y: auto; }
+  .mobile-nav a { font-size: 24px; line-height: 32px; color: var(--text); }
+}
+@media (max-width: 700px) { .mobile-nav.open { inset: 80px 0 0; padding: 24px 32px; gap: 16px; } }

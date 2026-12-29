@@ -71,3 +71,14 @@
 /* Page introduction and the one-line description under a tool's name. */
 .catalog-intro{max-width:65ch;margin-top:16px;color:var(--text-2);font-size:14px;line-height:24px}.catalog-intro p+p{margin-top:12px}.catalog-intro a{text-decoration:underline;text-underline-offset:2px}
 .tool-about{color:var(--muted);font-size:12px;line-height:16px;font-weight:400;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+.tool-status{font-size:12px;line-height:16px;color:var(--muted)}.tool-status.ready{color:var(--success)}
+
+/* Nine links need more room: the menu button takes over earlier. */
+@media (max-width: 1200px) {
+  .nav { display: none; }
+  .menu-btn { display: inline-grid; }
+  .mobile-nav.open { display: flex; position: fixed; inset: 96px 0 0; background: var(--header-bg); backdrop-filter: blur(24px); z-index: 999; padding: 48px 32px; flex-direction: column; gap: 24px; overflow-y: auto; }
+  .mobile-nav a { font-size: 24px; line-height: 32px; color: var(--text); }
+}
+@media (max-width: 700px) { .mobile-nav.open { inset: 80px 0 0; padding: 24px 32px; gap: 16px; } }

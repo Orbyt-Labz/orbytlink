@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbytlink: Self Optimizing workspace for AI agents</title>
-<meta name="description" content="Orbytlink connects your tools once, spots what you repeat, and turns it into automation in the background. You just ask and get results.">
+<meta name="description" content="Find customers, run campaigns and track your SEO from Claude. Orbytlink spots what you repeat and turns it into workflows.">
 <link rel="canonical" href="https://orbytlink.com/">
 <meta property="og:title" content="Orbytlink: Self Optimizing workspace for AI agents">
-<meta property="og:description" content="Orbytlink connects your tools once, spots what you repeat, and turns it into automation in the background. You just ask and get results.">
+<meta property="og:description" content="Find customers, run campaigns and track your SEO from Claude. Orbytlink spots what you repeat and turns it into workflows.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orbytlink.com/">
 <meta property="og:image" content="https://orbytlink.com/og-image.png?v=2">
@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="OrbytLink: the self optimizing workspace for AI agents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Orbytlink: Self Optimizing workspace for AI agents">
-<meta name="twitter:description" content="Orbytlink connects your tools once, spots what you repeat, and turns it into automation in the background. You just ask and get results.">
+<meta name="twitter:description" content="Find customers, run campaigns and track your SEO from Claude. Orbytlink spots what you repeat and turns it into workflows.">
 <meta name="twitter:image" content="https://orbytlink.com/og-image.png?v=2">
 <script type="application/ld+json">
 {
@@ -41,7 +41,7 @@
       "@id": "https://orbytlink.com/#website",
       "url": "https://orbytlink.com/",
       "name": "OrbytLink",
-      "description": "Orbytlink connects your tools once, spots what you repeat, and turns it into automation in the background. You just ask and get results.",
+      "description": "Find customers, run campaigns and track your SEO from Claude. Orbytlink spots what you repeat and turns it into workflows.",
       "publisher": { "@id": "https://orbytlink.com/#organization" }
     },
     {
@@ -54,7 +54,7 @@
       "author": { "@id": "https://orbytlink.com/#organization" },
       "publisher": { "@id": "https://orbytlink.com/#organization" },
       "datePublished": "2026-11-03",
-      "dateModified": "2026-11-07",
+      "dateModified": "2026-12-29",
       "inLanguage": "en"
     }
   ]
@@ -372,6 +372,8 @@ section { position: relative; }
     <a class="brand" href="#top" aria-label="OrbytLink home"><svg><use href="#mark"/></svg>OrbytLink</a>
     <nav class="nav" aria-label="Main">
       <a href="#how">How it works</a>
+      <a href="/find-customers">Find customers</a>
+      <a href="/run-campaigns">Run campaigns</a>
       <a href="/skills">Skills</a>
       <a href="/tools">Tools</a>
       <a href="/models">AI models</a>
@@ -390,6 +392,8 @@ section { position: relative; }
 </header>
 <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">
   <a href="#how">How it works</a>
+  <a href="/find-customers">Find customers</a>
+  <a href="/run-campaigns">Run campaigns</a>
   <a href="/skills">Skills</a>
   <a href="/tools">Tools</a>
   <a href="/models">AI models</a>
@@ -405,9 +409,21 @@ section { position: relative; }
     <svg class="hero-grid" id="hero-grid" aria-hidden="true"></svg>
     <div class="wrap">
       <h1 class="heading-1">The self optimizing workspace for AI agents.</h1>
-      <p class="lead">Orbytlink connects your tools once, spots what you repeat, and turns it into automation in the background. You just ask and get results.</p>
+      <p class="lead">Find customers, run campaigns and track your SEO from Claude. Orbytlink spots what you repeat and turns it into workflows.</p>
       <div class="hero-action"><a class="btn btn-primary btn-lg" href="#access">Get started <svg width="20" height="20"><use href="#i-arrow"/></svg></a></div>
-      <p class="hero-proof"><span>Works with <b>Claude</b>, <b>Cursor</b>, <b>Codex</b>, <b>OpenClaw</b>, <b>Grok</b> and any agent that supports MCP</span></p>
+      <p class="hero-proof"><span>Works with <b>Claude</b>, <b>ChatGPT</b>, <b>Cursor</b>, <b>Codex</b>, <b>OpenClaw</b>, <b>Grok</b> and any agent that supports MCP</span></p>
+    </div>
+  </section>
+
+  <!-- 0. What it is for -->
+  <section class="blk jobs" id="jobs">
+    <div class="wrap">
+      <h2 class="heading-2 rv">What do you want to get done?</h2>
+      <div class="cat job-cards">
+        <a class="rv" href="/find-customers" style="--d:0ms"><span class="what">Find customers <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-3">Describe who you sell to. Get a list of matching people with work emails.</p></a>
+        <a class="rv" href="/run-campaigns" style="--d:80ms"><span class="what">Run campaigns <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-3">Write emails for each lead, approve them, and send from your own Gmail.</p></a>
+        <a class="rv" href="https://app.orbytlink.com/" style="--d:160ms"><span class="what">Track SEO and AI search <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-3">See where you rank on Google, and whether ChatGPT and Gemini mention you.</p></a>
+      </div>
     </div>
   </section>
 
@@ -457,11 +473,11 @@ section { position: relative; }
           <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Your agent</span></div>
           <div class="inner">
             <div class="term" id="term">
-              <div class="ln"><div class="t ask">Refund the last Stripe charge for Acme.</div></div>
-              <div class="ln"><span class="k">↳</span><div class="t"><span class="tool">find_tools</span> <span style="color:var(--dark-dim)">"stripe refund charge"</span><div class="found"><span>list_charges</span><span>create_refund</span><span>get_customer</span></div></div><span class="r">3 loaded</span></div>
-              <div class="ln"><span class="k">↳</span><div class="t tool">stripe.get_customer <span style="color:var(--dark-dim)">Acme</span></div><span class="r ok">done</span></div>
-              <div class="ln"><span class="k">↳</span><div class="t tool">stripe.list_charges <span style="color:var(--dark-dim)">limit 1</span></div><span class="r ok">done</span></div>
-              <div class="ln"><span class="k">↳</span><div class="t tool">stripe.create_refund <span style="color:var(--dark-dim)">$820.00</span></div><span class="r wait">needs approval</span></div>
+              <div class="ln"><div class="t ask">Find 50 heads of growth at US software companies with 20 to 200 people.</div></div>
+              <div class="ln"><span class="k">↳</span><div class="t"><span class="tool">find_tools</span> <span style="color:var(--dark-dim)">"find people work email"</span><div class="found"><span>people_search</span><span>email_find</span><span>outreach</span></div></div><span class="r">3 loaded</span></div>
+              <div class="ln"><span class="k">↳</span><div class="t tool">people_search <span style="color:var(--dark-dim)">heads of growth, US</span></div><span class="r ok">done</span></div>
+              <div class="ln"><span class="k">↳</span><div class="t tool">email_find <span style="color:var(--dark-dim)">adding work emails</span></div><span class="r ok">done</span></div>
+              <div class="ln"><span class="k">↳</span><div class="t tool">outreach <span style="color:var(--dark-dim)">list: growth-leads-us</span></div><span class="r wait">emails wait for your approval</span></div>
               <div class="ln meter-ln"><div class="t meter"><div class="row"><span>All tools</span><span class="track"><i class="fill" style="--w:1"></i></span></div><div class="row"><span>With search</span><span class="track"><i class="fill lo" style="--w:.06"></i></span></div><span class="caption-5" style="color:#77777d">Tool definitions sent to the model. Illustration.</span></div></div>
             </div>
           </div>
@@ -484,26 +500,27 @@ section { position: relative; }
           <div class="inner morph" id="morph">
             <div class="state" data-s="chat">
               <div class="chat">
-                <p class="me">Reconcile last month's Stripe payouts with HubSpot invoices.</p>
-                <p><span class="tool">stripe.list_payouts</span><br>Found 48 payouts for October.</p>
-                <p><span class="tool">hubspot.search_invoices</span><br>Matched 45. Three need a look.</p>
-                <p><span class="tool">sheets.append_rows</span><br>Added the summary to Close · October.</p>
+                <p class="me">Write a campaign for the growth-leads-us list. Hold every email for me.</p>
+                <p><span class="tool">outreach.create_campaign</span><br>Wrote three short emails, a few days apart.</p>
+                <p><span class="tool">outreach.add_leads</span><br>Added the list and left out anyone who unsubscribed.</p>
+                <p><span class="tool">outreach.start_campaign</span><br>The first emails are waiting for your approval.</p>
                 <p class="me">Save this as a workflow.</p>
               </div>
             </div>
             <div class="state off" data-s="file">
-              <div class="file"><b>monthly-reconciliation.md</b><span class="badge">Saved</span></div>
+              <div class="file"><b>workflow_lead_campaign.md</b><span class="badge">Saved</span></div>
 <pre><span class="c">---</span>
-<span class="k">name</span>: <span class="v">monthly-reconciliation</span>
-<span class="k">description</span>: Match payouts to invoices
+<span class="k">name</span>: <span class="v">lead-campaign</span>
+<span class="k">description</span>: Email a lead list, with approval
+<span class="k">inputs</span>: <span class="v">list, offer</span>
 <span class="c">---</span>
 <span class="c">```yaml workflow</span>
-<span class="k">schedule</span>: <span class="v">1st of the month, 09:00</span>
 <span class="k">steps</span>:
-  1. stripe.list_payouts
-  2. hubspot.search_invoices
-  3. <span class="k">agent</span>: explain any mismatch
-  4. sheets.append_rows
+  1. <span class="k">AI</span>: write three emails
+  2. outreach.create_campaign
+  3. outreach.add_leads
+  4. outreach.start_campaign
+     <span class="c"># you approve, then Gmail sends</span>
 <span class="c">```</span></pre>
             </div>
           </div>
@@ -518,10 +535,10 @@ section { position: relative; }
           <ul class="ticks"><li>Invite teammates with a link</li><li>Admins decide who can change tools and workflows</li><li>Keep a workflow private until it's ready</li></ul>
         </div>
         <div class="panel-d rv" style="--d:100ms">
-          <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Ops team workspace</span></div>
+          <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Growth team workspace</span></div>
           <div class="inner team" id="team">
             <div class="team-wf">
-              <div><span class="caption-3" style="color:var(--dark-dim)">Workflow</span><b class="mono">monthly-reconciliation</b><span class="who-made">Saved by Maya from her agent run</span></div>
+              <div><span class="caption-3" style="color:var(--dark-dim)">Workflow</span><b class="mono">lead-campaign</b><span class="who-made">Saved by Maya from her agent run</span></div>
               <div class="used"><span class="avatars"><i style="--bg:#7d56ac">M</i><i style="--bg:#276849" class="later">S</i><i style="--bg:#8a5a00" class="later">D</i><i style="--bg:#3d6fa8" class="later">A</i></span><span class="caption-5" style="color:var(--dark-dim)"><b id="team-count">1</b> people use it</span></div>
             </div>
             <ol class="feed" id="team-feed"></ol>
@@ -537,20 +554,20 @@ section { position: relative; }
       <div class="blk-head rv">
         <span class="caption-3">Control</span>
         <h2 class="heading-2" style="margin-top:16px">You decide what your agent can do.</h2>
-        <p class="lead-lg">Set every tool to allowed, needs approval or blocked. Your agent never holds a key, and every call is on record.</p>
+        <p class="lead-lg">Turn any connected tool on or off. Campaign emails and suggested CRM changes wait for your approval. Your agent never holds a key, and every call is on record.</p>
       </div>
       <div class="blk-body ctrl">
         <div class="perm rv" id="perm">
           <div class="perm-head"><span class="caption-3">Tool</span><span class="caption-3">Access</span></div>
-          <div class="perm-row" data-tool="stripe.list_payouts"><div><div class="name">Read payouts</div><div class="id mono">stripe.list_payouts</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="true">Allowed</button><button type="button" data-v="ask" aria-pressed="false">Approval</button><button type="button" data-v="block" aria-pressed="false">Blocked</button></div></div>
-          <div class="perm-row" data-tool="stripe.create_refund"><div><div class="name">Create a refund</div><div class="id mono">stripe.create_refund</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="false">Allowed</button><button type="button" data-v="ask" aria-pressed="true">Approval</button><button type="button" data-v="block" aria-pressed="false">Blocked</button></div></div>
-          <div class="perm-row" data-tool="sheets.append_rows"><div><div class="name">Update the close sheet</div><div class="id mono">sheets.append_rows</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="true">Allowed</button><button type="button" data-v="ask" aria-pressed="false">Approval</button><button type="button" data-v="block" aria-pressed="false">Blocked</button></div></div>
-          <div class="perm-row" data-tool="hubspot.delete_contact"><div><div class="name">Delete a contact</div><div class="id mono">hubspot.delete_contact</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="false">Allowed</button><button type="button" data-v="ask" aria-pressed="false">Approval</button><button type="button" data-v="block" aria-pressed="true">Blocked</button></div></div>
+          <div class="perm-row" data-tool="sheets.read_rows"><div><div class="name">Read a sheet</div><div class="id mono">sheets.read_rows</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="true">Allowed</button><button type="button" data-v="block" aria-pressed="false">Off</button></div></div>
+          <div class="perm-row" data-tool="outreach.send_email"><div><div class="name">Send a campaign email</div><div class="id mono">outreach.send_email</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="false">Allowed</button><button type="button" data-v="ask" aria-pressed="true">Approval</button></div></div>
+          <div class="perm-row" data-tool="crm.update_contact"><div><div class="name">Update a contact in your CRM</div><div class="id mono">crm.update_contact</div></div><div class="seg"><button type="button" data-v="ask" aria-pressed="true">Approval</button></div></div>
+          <div class="perm-row" data-tool="drive.delete_file"><div><div class="name">Delete a file</div><div class="id mono">drive.delete_file</div></div><div class="seg"><button type="button" data-v="allow" aria-pressed="false">Allowed</button><button type="button" data-v="block" aria-pressed="true">Off</button></div></div>
           <div class="log" aria-live="off"><span class="caption-3">Activity</span><ol id="log"></ol></div>
         </div>
         <div class="points">
           <div class="point rv"><span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg></span><div><h3 class="title-3">Keys stay on the server</h3><p class="body-6">Credentials are encrypted and attached only when OrbytLink makes the call. Your agent never sees them.</p></div></div>
-          <div class="point rv" style="--d:100ms"><span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 4 5.5v4.2c0 3.6 2.6 6.2 6 7.3 3.4-1.1 6-3.7 6-7.3V5.5L10 3Z"/><path d="m7.5 10 1.8 1.8 3.2-3.6"/></svg></span><div><h3 class="title-3">Approval where it matters</h3><p class="body-6">Sensitive steps wait for a person. New workflows stay off until an admin turns them on.</p></div></div>
+          <div class="point rv" style="--d:100ms"><span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 4 5.5v4.2c0 3.6 2.6 6.2 6 7.3 3.4-1.1 6-3.7 6-7.3V5.5L10 3Z"/><path d="m7.5 10 1.8 1.8 3.2-3.6"/></svg></span><div><h3 class="title-3">Approval where it matters</h3><p class="body-6">Campaign emails and CRM changes wait for a person. New workflows stay off until an admin turns them on.</p></div></div>
           <div class="point rv" style="--d:200ms"><span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10M5 8h10M5 12h6M5 16h4"/></svg></span><div><h3 class="title-3">A record of every call</h3><p class="body-6">See which tool ran, when, for whom and whether it worked. Secrets are redacted before anything is kept.</p></div></div>
         </div>
       </div>
@@ -567,10 +584,10 @@ section { position: relative; }
       </div>
       <div class="blk-body">
         <div class="cat">
-          <a class="rv" href="/tools" style="--d:0ms"><span class="num" data-count="193">193</span><span class="what">Tools <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-6">Apps and APIs, ready to connect</p></a>
+          <a class="rv" href="/tools" style="--d:0ms"><span class="num" data-count="96">96</span><span class="what">Tools <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-6">Apps and APIs, ready to connect</p></a>
           <a class="rv" href="/models" style="--d:80ms"><span class="num" data-count="498">498</span><span class="what">AI models <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-6">Paid from one prepaid credit balance</p></a>
           <a class="rv" href="/skills" style="--d:160ms"><span class="num" data-count="16">16</span><span class="what">Skills <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-6">Instructions for how your agent works</p></a>
-          <a class="rv" href="/workflows" style="--d:240ms"><span class="num" data-count="5">5</span><span class="what">Workflows <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-6">Starter workflows to copy and adapt</p></a>
+          <a class="rv" href="/workflows" style="--d:240ms"><span class="num" data-count="10">10</span><span class="what">Workflows <svg viewBox="0 0 16 16"><use href="#i-arrow"/></svg></span><p class="body-6">Starter workflows to copy and adapt</p></a>
         </div>
         <div class="logo-wall rv" id="logo-wall" aria-label="A few of the apps you can connect"></div>
       </div>
@@ -599,7 +616,7 @@ section { position: relative; }
     <div class="wrap qa">
       <div class="rv"><h2 class="heading-2">Questions</h2><p class="body-3" style="margin-top:16px">Something else? <a href="/contact" style="color:var(--accent)">Ask us</a>.</p></div>
       <div class="qa-list rv" style="--d:100ms">
-        <details><summary>Do I need to switch agents?</summary><p class="body-3">No. OrbytLink works with any agent that supports MCP, including Claude, Cursor, Codex, OpenClaw and Grok. Keep the agent you already use.</p></details>
+        <details><summary>Do I need to switch agents?</summary><p class="body-3">No. OrbytLink works with any agent that supports MCP, including Claude, ChatGPT, Cursor, Codex, OpenClaw and Grok. Keep the agent you already use.</p></details>
         <details><summary>What can I connect?</summary><p class="body-3">Any of the ready made tools in the catalog, plus your own remote MCP servers and HTTP APIs. OrbytLink holds the credentials and exposes only the tools you enable.</p></details>
         <details><summary>Does my agent get my API keys?</summary><p class="body-3">No. Keys are encrypted on our server and attached only when OrbytLink makes a call for you.</p></details>
         <details><summary>Can I review a workflow before it runs?</summary><p class="body-3">Yes. New workflows start turned off. An admin reads the steps, edits them if needed and turns the workflow on for the team.</p></details>
@@ -637,7 +654,7 @@ section { position: relative; }
         <p class="about">The self optimizing workspace for AI agents. Connect once, then just ask.</p>
         <div class="status" id="status"><i></i><span>Checking gateway status…</span></div>
       </div>
-      <div><h3>Product</h3><a href="#how">How it works</a><a href="#better">Workflows</a><a href="#trust">Trust &amp; control</a><a href="#pricing">Pricing</a></div>
+      <div><h3>Product</h3><a href="/find-customers">Find customers</a><a href="/run-campaigns">Run campaigns</a><a href="#how">How it works</a><a href="#better">Workflows</a><a href="#trust">Trust &amp; control</a><a href="#pricing">Pricing</a></div>
       <div><h3>Catalog</h3><a href="/tools">Tools</a><a href="/models">AI models</a><a href="/skills">Skills</a><a href="/workflows">Workflows</a></div>
       <div><h3>Get started</h3><a href="#access">Get started</a><a href="https://app.orbytlink.com/">Log in</a></div>
     </div>
@@ -779,7 +796,7 @@ section { position: relative; }
     var ns = "http://www.w3.org/2000/svg", mobile = matchMedia("(max-width: 700px)");
     var AGENTS = [["agent-claude", "Claude"], ["agent-cursor", "Cursor"], ["codex", "Codex"], ["openclaw", "OpenClaw"], ["grok", "Grok"]];
     var APPS = [["stripe", "Stripe"], ["api-hubspot", "HubSpot"], ["google-sheets", "Sheets"], ["notion", "Notion"], ["github", "GitHub"], ["gmail", "Gmail"]];
-    var CALLS = [[0, 0, "stripe.list_payouts"], [1, 4, "github.create_issue"], [2, 2, "sheets.append_rows"], [3, 1, "hubspot.search_invoices"], [4, 3, "notion.create_page"], [0, 5, "gmail.send_draft"]];
+    var CALLS = [[0, 1, "hubspot.search_contacts"], [1, 4, "github.create_issue"], [2, 2, "sheets.append_rows"], [3, 5, "gmail.create_draft"], [4, 3, "notion.create_page"], [0, 0, "stripe.list_customers"]];
     var svg, wires = {}, nodes = {}, callText, pulse, stopLoop = null;
     function el(name, attrs, parent) { var n = document.createElementNS(ns, name); for (var k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
     function icon(id, x, y, g) {
@@ -830,7 +847,7 @@ section { position: relative; }
       callText.textContent = "waiting for a request";
       pulse = el("circle", { r: 5, class: "pulse", opacity: 0 }, svg);
       host.replaceChildren(svg);
-      if (reduce) { wires.a0.classList.add("on"); wires.p0.classList.add("on"); nodes.a0.classList.add("on"); nodes.p0.classList.add("on"); callText.textContent = "stripe.list_payouts"; }
+      if (reduce) { wires.a0.classList.add("on"); wires.p1.classList.add("on"); nodes.a0.classList.add("on"); nodes.p1.classList.add("on"); callText.textContent = "hubspot.search_contacts"; }
     }
     function travel(path, ms, back, done) {
       var len = path.getTotalLength(), t0 = null, raf;
@@ -924,15 +941,15 @@ section { position: relative; }
     }
     function access(row) { return row.querySelector('[aria-pressed="true"]').dataset.v; }
     var order = [0, 2, 1, 3, 0, 1];
-    if (reduce) { add("stripe.list_payouts", "ok", "allowed"); add("stripe.create_refund", "wait", "waiting for approval"); return; }
+    if (reduce) { add("sheets.read_rows", "ok", "allowed"); add("outreach.send_email", "wait", "waiting for approval"); return; }
     whileVisible(perm, function () {
       var i = 0, timers = [];
       function tick() {
         var row = rows[order[i++ % order.length]], tool = row.dataset.tool, a = access(row);
         rows.forEach(function (r) { r.classList.toggle("hit", r === row); });
         if (a === "allow") add(tool, "ok", "allowed");
-        else if (a === "block") add(tool, "stop", "blocked");
-        else { add(tool, "wait", "waiting for approval"); timers.push(setTimeout(function () { add(tool, "ok", "approved by finance lead"); }, 1400)); }
+        else if (a === "block") add(tool, "stop", "turned off");
+        else { add(tool, "wait", "waiting for approval"); timers.push(setTimeout(function () { add(tool, "ok", "approved by you"); }, 1400)); }
         timers.push(setTimeout(tick, 2600));
       }
       tick();
@@ -950,7 +967,7 @@ section { position: relative; }
       ["M", "#7d56ac", "Maya", "saved it from her agent run", "saved"],
       ["S", "#276849", "Sam", "ran it from Claude", "4 steps · done"],
       ["D", "#8a5a00", "Dev", "ran it from Cursor", "4 steps · done"],
-      ["A", "#3d6fa8", "Ana", "scheduled it for the 1st", "scheduled"]
+      ["A", "#3d6fa8", "Ana", "ran it for a new list", "4 steps · done"]
     ];
     function item(e) {
       var li = document.createElement("li");

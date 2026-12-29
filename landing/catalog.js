@@ -12,14 +12,16 @@
   const category = document.querySelector('#catalog-category');
   const results = document.querySelector('#catalog-results');
   const creator = document.querySelector('#catalog-provider');
+  const job = document.querySelector('#catalog-job');
+  const status = document.querySelector('#catalog-status');
   let modelPage = 0;
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   let view;
   const state = {};
   function render() {
     const query = search.value.trim().toLowerCase();
-    state[view] = { query: search.value, category: category.value, provider: creator.value };
-    const items = data[view].filter(item => (!category.value || item.category === category.value) && (view !== 'models' || !creator.value || item.provider === creator.value) && `${item.name} ${item.category} ${item.description || ''} ${item.id || ''} ${item.provider || ''} ${(item.tags || []).join(' ')} ${view === 'skills' ? item.source : ''}`.toLowerCase().includes(query));
+    state[view] = { query: search.value, category: category.value, provider: creator.value, job: job.value, status: status.value };
+    const items = data[view].filter(item => (!category.value || item.category === category.value) && (view !== 'tools' || ((!job.value || item.jobs.includes(job.value)) && (!status.value || String(item.ready) === status.value))) && (view !== 'models' || !creator.value || item.provider === creator.value) && `${item.name} ${item.category} ${item.description || ''} ${item.id || ''} ${item.provider || ''} ${(item.tags || []).join(' ')} ${view === 'skills' ? item.source : ''}`.toLowerCase().includes(query));
     results.dataset.view = view;
     results.innerHTML = view === 'models' ? window.orbytModelView.render(items, modelPage) : window.orbytCatalogView.render(view, items);
     document.querySelector('#result-count').textContent = `${items.length} of ${data[view].length} ${view}${category.value ? ` · ${category.value}` : ''}`;
@@ -35,6 +37,9 @@
     document.querySelector('#catalog-note').hidden = !notes[view];
     modelPage = 0;
     document.querySelector('#provider-filter').hidden = view !== 'models';
+    document.querySelectorAll('.tools-filter').forEach(field => { field.hidden = view !== 'tools'; });
+    job.value = state[view]?.job || '';
+    status.value = state[view]?.status || '';
     const priceNote = document.querySelector('#model-price-note');
     priceNote.hidden = view !== 'models';
     priceNote.textContent = `USD · At provider cost, no markup · Updated ${window.orbytModels.updatedAt} · Units shown per rate`;
@@ -52,7 +57,8 @@
   search.addEventListener('input', () => { modelPage=0; render(); });
   category.addEventListener('change', () => { modelPage=0; render(); });
   creator.addEventListener('change', () => { modelPage=0; render(); });
-  document.querySelector('#clear-filters').addEventListener('click', () => { search.value = ''; category.value = ''; creator.value=''; modelPage=0; render(); search.focus(); });
+  [job, status].forEach(field => field.addEventListener('change', render));
+  document.querySelector('#clear-filters').addEventListener('click', () => { search.value = ''; category.value = ''; creator.value=''; job.value=''; status.value=''; modelPage=0; render(); search.focus(); });
   results.addEventListener('click', event => {
     const pageButton=event.target.closest('[data-page]');
     if(pageButton){modelPage=Number(pageButton.dataset.page);render();document.querySelector('#catalog').scrollIntoView({block:'start'});return;}
