@@ -1,3 +1,4 @@
+import { stepCounts } from "./steps.js";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import type { Store } from "./store.js";
 import type { Identity } from "./schema.js";
@@ -276,6 +277,7 @@ function overview(store: Store, days: number) {
     providers,
     instant,
     signups: signups(store, days),
+    steps: stepCounts(store, Date.now() - days * 86_400_000),
     alerts,
   };
 }

@@ -10,6 +10,8 @@ export type Row = { id: string; [key: string]: any };
 export class Store {
   db: DatabaseSync;
   key: Buffer;
+  // Told of every event in the log (steps.ts).
+  onAudit?: (w: string, action: string, detail: string) => void;
   constructor(
     path = process.env.DATA_DIR || ".data",
     key = process.env.SECRET_KEY,
@@ -202,6 +204,7 @@ export class Store {
       createdAt: new Date().toISOString(),
     });
     this.trim(w, "audit", 2000);
+    this.onAudit?.(w, action, target);
   }
   seed(w: string) {
     if (this.list(w, "settings").length) return;

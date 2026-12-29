@@ -1,3 +1,4 @@
+import { recordStep } from "./steps.js";
 import session from "express-session";
 import { Passport } from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
@@ -540,6 +541,7 @@ export function configureEmailAuth(app: Express, store: Store) {
         row.scope === "all" ? "all" : "workspace",
       );
       if (!who) return;
+      if (!row.last_used) recordStep(store, who.workspace, "connected");
       // Record use at most once a minute to keep MCP traffic from writing on every call.
       if (!row.last_used || Date.now() - row.last_used > 60000)
         store.db

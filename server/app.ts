@@ -1,3 +1,4 @@
+import { initSteps } from "./steps.js";
 import { configureFirstRun, firstRun } from "./first-run.js";
 import { configureCrm, connectedCrms, pendingChanges } from "./crm.js";
 import { costLine, estimateRun } from "./workflow-cost.js";
@@ -116,6 +117,7 @@ export function createApp(
   initCodeAppTables(store);
   configurePublicCodeAppRoutes(app, store, services, rateLimit({ windowMs: 60000, limit: 600 }), rateLimit({ windowMs: 60000, limit: 300 }));
   // Outreach (outreach/): the unsubscribe and open-tracking links in every email, public.
+  initSteps(store);
   initOutreachTables(store);
   configurePublicOutreachRoutes(app, store, rateLimit({ windowMs: 60000, limit: 300 }));
   // SEO (seo/): projects, research on the workspace's DataForSEO connection, rank tracking, audits.

@@ -6,6 +6,7 @@
 //    a restart (its answers wait as rows until done);
 //  - schedules: daily or weekly rank checks and weekly AI runs, as the person who set them up;
 //  - housekeeping: stale audits, old cache.
+import { recordStep } from "../steps.js";
 import { mayUse } from "../limits.js";
 import type { Store } from "../store.js";
 import type { Identity } from "../schema.js";
@@ -103,6 +104,7 @@ function saveRank(store: Store, task: { keyword_id: number; project_id: number; 
     store.db.prepare("UPDATE seo_projects SET rank_checked_at=? WHERE id=?").run(t, task.project_id);
     return;
   }
+  recordStep(store, String((store.db.prepare("SELECT workspace FROM seo_projects WHERE id=?").get(task.project_id) as any)?.workspace ?? ""), "first_result");
   store.db.prepare("INSERT INTO seo_ranks(keyword_id,project_id,position,url,features,checked_at,device) VALUES(?,?,?,?,?,?,?)").run(task.keyword_id, task.project_id, found.position, found.url, JSON.stringify(found.features), t, device);
   // With both devices, mobile goes in the m_* columns; otherwise the one device is "the" position.
   const both = (store.db.prepare("SELECT rank_device FROM seo_projects WHERE id=?").get(task.project_id) as any)?.rank_device === "both";

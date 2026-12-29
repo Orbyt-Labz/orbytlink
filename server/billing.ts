@@ -1,3 +1,4 @@
+import { recordStep } from "./steps.js";
 import { randomBytes } from "node:crypto";
 import type { Express, Request, RequestHandler, Response } from "express";
 import type { Store } from "./store.js";
@@ -130,6 +131,8 @@ export async function syncSubscription(store: Store, subscriptionId: string, cla
            created_at=CASE WHEN billing_subscriptions.subscription_id=excluded.subscription_id THEN billing_subscriptions.created_at ELSE excluded.created_at END, checked_at=excluded.checked_at`,
       )
       .run(workspace, plan.id, subscriptionId, sub.customer?.customer_id ?? null, status, price, end, sub.cancel_at_next_billing_date || status === "cancelled" ? 1 : 0, now, now);
+    // However it was cancelled: here, on Dodo's own page, or by a card that kept failing.
+    if (sub.cancel_at_next_billing_date || ["cancelled", "expired", "failed"].includes(status)) recordStep(store, workspace, "cancelled");
     if (!known) store.audit(workspace, claim?.user ?? "dodo", "billing.subscribed", plan.name);
     else if (known.status !== status) store.audit(workspace, "dodo", "billing.status", `${known.status} → ${status}`);
   });

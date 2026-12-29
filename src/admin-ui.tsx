@@ -190,6 +190,7 @@ function OverviewPage({ subtitle }: { subtitle: string }) {
             <Stat label="Credit held" value={money(data.creditHeld)} note="workspace balances, owed in service" />
           </section>
           {data.signups && <SignupsPanel signups={data.signups} days={days} />}
+          {data.steps && <StepsPanel steps={data.steps} />}
           {data.alerts.length > 0 && (
             <section className="panel">
               <div className="section-heading"><h2>Needs attention</h2><span className="count">{data.alerts.length}</span></div>
@@ -236,6 +237,24 @@ function SignupsPanel({ signups, days }: { signups: Data; days: number }) {
       {table("Signups by channel", "Channel", signups.byChannel)}
     </>
   );
+}
+// How many workspaces reached each key step (server/steps.ts), counted in the week they did.
+const stepNames: [string, string][] = [["signed_up", "Signed up"], ["connected", "Connected an app or agent"], ["first_result", "First result"], ["subscribed", "Subscribed"], ["cancelled", "Cancelled"]];
+function StepsPanel({ steps }: { steps: Data }) {
+  const table = (title: string, label: string, rows: Data[]) => (
+    <section className="panel">
+      <div className="section-heading"><h2>{title}</h2><span className="count">{rows.length}</span></div>
+      {rows.length ? (
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>{label}</th>{stepNames.map(([id, name]) => <th key={id}>{name}</th>)}</tr></thead>
+            <tbody>{rows.map((r) => <tr key={r.key}><td><strong className="admin-key">{r.key}</strong></td>{stepNames.map(([id]) => <td key={id}>{Number(r[id]).toLocaleString()}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ) : <Empty icon={ChartLine} title="Nothing in this period">Each workspace is counted once per step.</Empty>}
+    </section>
+  );
+  return <>{table("Key steps by week", "Week of", steps.byWeek)}{table("Key steps by source", "Source", steps.bySource)}</>;
 }
 function Breakdown({ title, rows, keyLabel }: { title: string; rows: Data[]; keyLabel: string }) {
   return (
