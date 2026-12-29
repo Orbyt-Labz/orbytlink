@@ -67,8 +67,8 @@ it("sets prices for models and services, logs who changed what, and changes defa
   grantOperator(store, "alice@example.invalid");
   const list = (await api("/api/admin/pricing?q=gemini-2.5-flash-lite")).data;
   const flash = list.rows.find((r: any) => r.id === "google/gemini-2.5-flash-lite");
-  expect(flash).toMatchObject({ type: "model", rule: "default", cost_in: 0.1, price_in: 0.105, margin_pct: expect.any(Number) });
-  expect(list.markups.ai).toEqual({ percent: 5, from: "default" });
+  expect(flash).toMatchObject({ type: "model", rule: "default", cost_in: 0.1, price_in: 0.1, margin_pct: expect.any(Number) });
+  expect(list.markups.ai).toEqual({ percent: 0, from: "default" });
   const set = await api("/api/admin/pricing", { type: "model", id: flash.id, rule: "markup", markup_pct: 40 }, "PUT");
   expect(set.data).toMatchObject({ rule: "markup", markup_pct: 40, price_in: 0.14 });
   await api("/api/admin/pricing", { type: "model", id: flash.id, rule: "fixed", price_in: 0.5, price_out: 1 }, "PUT");

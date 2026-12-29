@@ -115,7 +115,7 @@ it("bills hidden thinking tokens as output when a provider counts them only in t
   reply = (url) => (url.endsWith("/credits") ? Response.json({ balance: "25" }) : Response.json({ choices: [{ message: { content: "Temple City" } }], usage: { prompt_tokens: 12, completion_tokens: 8, total_tokens: 308 } }));
   const r = (await api("/api/ai/try", { model: X, prompt: "hi", maxTokens: 300 })).data;
   expect(r).toMatchObject({ inputTokens: 12, outputTokens: 296 });
-  expect(r.costMicro).toBe(Math.ceil(12 * 0.315 + 296 * 1.26));
+  expect(r.costMicro).toBe(Math.ceil(12 * 0.3 + 296 * 1.2));
 });
 
 it("uses the free-tier Google key first, and the paid ones only once Google says the free quota is spent", async () => {

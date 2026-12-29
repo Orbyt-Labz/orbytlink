@@ -212,8 +212,8 @@ export const DECISION_LIST = "browser-decision";
 // Jev was built for picking an operation and a page element; the others are cheap backups.
 export const DEFAULT_DECISION = ["typesafe-ai/jev", "perplexity/pplx-decider-flash-v1.2", "microsoft/microsoft-decision-1"];
 
-export const BAKED_MARKUP_PERCENT = 5;
-// Default markups: set in the admin portal (stored in catalog_meta), else the .env value, else 5%.
+export const BAKED_MARKUP_PERCENT = 0; // at cost
+// Default markups: set in the admin portal (stored in catalog_meta), else the .env value, else 0% (at cost).
 const storedMarkup: { ai: number | null; instant: number | null } = { ai: null, instant: null };
 export const defaultMarkup = (kind: "ai" | "instant") => storedMarkup[kind];
 export function markupPercent() {

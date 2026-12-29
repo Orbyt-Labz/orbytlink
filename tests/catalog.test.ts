@@ -58,7 +58,7 @@ it("keeps the catalog in tables: an item per model, a route per way of calling i
   // Workspaces see names and prices only.
   const text = JSON.stringify((await api("/api/models")).data);
   for (const hidden of ["vercel", "ai-gateway", "AI_GATEWAY_API_KEY", "cost_in", "browser-step"]) expect(text).not.toContain(hidden);
-  expect(await shown("google/gemini-2.5-flash-lite")).toMatchObject({ input: ["0.105", "1M tokens"], output: ["0.42", "1M tokens"], callable: true });
+  expect(await shown("google/gemini-2.5-flash-lite")).toMatchObject({ input: ["0.1", "1M tokens"], output: ["0.4", "1M tokens"], callable: true });
 });
 
 it("calls a model through another source by adding one route row, and records both sides of every call", async () => {
@@ -70,10 +70,10 @@ it("calls a model through another source by adding one route row, and records bo
   expect(calls.at(-1)!.url).toBe(VERCEL.chat);
   process.env.GROQ_API_KEY = "gsk_groq_key_123";
   // The price people see doesn't move: it comes from the list price, so a cheaper source is margin.
-  expect((await shown(groq.item)).input[0]).toBe("0.105");
+  expect((await shown(groq.item)).input[0]).toBe("0.1");
   const r = (await api("/api/ai/try", { model: groq.item, prompt: "hi", maxTokens: 10 })).data;
   expect(calls.at(-1)).toMatchObject({ url: groq.endpoint, auth: "Bearer gsk_groq_key_123", body: { model: "gemini-flash-lite" } });
-  expect(r.costMicro).toBe(105_000);
+  expect(r.costMicro).toBe(100_000);
   // Priority wins over cost: the operator can pin a source.
   upsertRoute(store, { item: groq.item, source: "vercel", priority: 10 });
   await api("/api/ai/try", { model: groq.item, prompt: "hi", maxTokens: 10 });
@@ -91,17 +91,17 @@ it("calls a model through another source by adding one route row, and records bo
   expect(store.db.prepare("SELECT source, status, note FROM usage_calls WHERE workspace=? AND status='failed'").all(workspace)).toEqual([{ source: "vercel", status: "failed", note: "HTTP 503, moved on" }]);
   const rows = store.db.prepare("SELECT source, route_ref, status, units_in, cost_micro, cost_basis, charged_micro FROM usage_calls WHERE workspace=? AND status='ok' ORDER BY id").all(workspace) as any[];
   expect(rows).toEqual([
-    { source: "vercel", route_ref: groq.item, status: "ok", units_in: 1_000_000, cost_micro: 100_000, cost_basis: "computed", charged_micro: 105_000 },
-    { source: "groq", route_ref: "gemini-flash-lite", status: "ok", units_in: 1_000_000, cost_micro: 50_000, cost_basis: "computed", charged_micro: 105_000 },
-    { source: "vercel", route_ref: groq.item, status: "ok", units_in: 1_000_000, cost_micro: 100_000, cost_basis: "computed", charged_micro: 105_000 },
-    { source: "groq", route_ref: "gemini-flash-lite", status: "ok", units_in: 1_000_000, cost_micro: 50_000, cost_basis: "computed", charged_micro: 105_000 },
-    { source: "vercel", route_ref: groq.item, status: "ok", units_in: 1_000_000, cost_micro: 42_100, cost_basis: "reported", charged_micro: 105_000 },
+    { source: "vercel", route_ref: groq.item, status: "ok", units_in: 1_000_000, cost_micro: 100_000, cost_basis: "computed", charged_micro: 100_000 },
+    { source: "groq", route_ref: "gemini-flash-lite", status: "ok", units_in: 1_000_000, cost_micro: 50_000, cost_basis: "computed", charged_micro: 100_000 },
+    { source: "vercel", route_ref: groq.item, status: "ok", units_in: 1_000_000, cost_micro: 100_000, cost_basis: "computed", charged_micro: 100_000 },
+    { source: "groq", route_ref: "gemini-flash-lite", status: "ok", units_in: 1_000_000, cost_micro: 50_000, cost_basis: "computed", charged_micro: 100_000 },
+    { source: "vercel", route_ref: groq.item, status: "ok", units_in: 1_000_000, cost_micro: 42_100, cost_basis: "reported", charged_micro: 100_000 },
   ]);
   const bySource = Object.fromEntries(report(store, { by: "source" }).map((r) => [r.key, r]));
-  expect(bySource.groq).toMatchObject({ calls: 2, cost_micro: 100_000, charged_micro: 210_000, margin_micro: 110_000 });
+  expect(bySource.groq).toMatchObject({ calls: 2, cost_micro: 100_000, charged_micro: 200_000, margin_micro: 100_000 });
   // The workspace sees what it was charged, never the source or the cost.
   const usage = (await api("/api/ai")).data.usage;
-  expect(usage[0]).toMatchObject({ model: groq.item, micro: 105_000, via: "console" });
+  expect(usage[0]).toMatchObject({ model: groq.item, micro: 100_000, via: "console" });
   expect(JSON.stringify(usage)).not.toMatch(/groq|vercel|cost/);
 });
 
@@ -155,7 +155,7 @@ it("sees changes another process writes, such as the operator's command line, wi
   const server = new Store(dir),
     cli = new Store(dir);
   ensureCatalog(server);
-  expect(priceOf(server, "liquid/d1").rule).toBe("markup 5% on list");
+  expect(priceOf(server, "liquid/d1").rule).toBe("markup 0% on list");
   setPrice(cli, "liquid/d1", { input: 0.3 });
   expect(priceOf(server, "liquid/d1")).toMatchObject({ input: 0.3, rule: "fixed" });
   server.db.close();
@@ -191,7 +191,7 @@ it("syncs new decision models and their costs from AI Gateway's model list, keep
   expect(out.notListed).toContain("perplexity/pplx-decider-flash-v1.2");
   const gemini = store.db.prepare("SELECT i.kind, i.category, i.info_url, r.protocol, r.endpoint, r.key_env, r.cost_in FROM catalog_items i JOIN catalog_routes r ON r.item_id=i.id WHERE i.id='google/gemini-decision-1'").get();
   expect(gemini).toEqual({ kind: "decision", category: "Decision", info_url: "https://vercel.com/ai-gateway/models/gemini-decision-1", protocol: "openai-decisions", endpoint: VERCEL.decisions, key_env: "AI_GATEWAY_API_KEY", cost_in: 0.1 });
-  expect(priceOf(store, "typesafe-ai/jev").input).toBeCloseTo(0.0525, 9);
+  expect(priceOf(store, "typesafe-ai/jev").input).toBeCloseTo(0.05, 9);
   expect((store.db.prepare("SELECT cost_in FROM catalog_routes WHERE item_id='liquid/d1'").get() as any).cost_in).toBe(0.019);
   // Chat models are synced only when asked.
   expect(store.db.prepare("SELECT 1 FROM catalog_items WHERE id='openai/brand-new-chat'").get()).toBeUndefined();
@@ -202,11 +202,11 @@ it("syncs new decision models and their costs from AI Gateway's model list, keep
 it("adds Sarvam from its provider file: a new model, and cheaper routes to models already sold, at the same prices", async () => {
   importCatalog(store, JSON.parse(readFileSync("catalog/providers/sarvam.json", "utf8")));
   // A model only Sarvam serves: its list price is Sarvam's (₹10 / ₹25 per 1M at ₹90 to the dollar).
-  expect(priceOf(store, "sarvam/sarvam-105b")).toMatchObject({ input: Math.round((10 / 90) * 1.05 * 1e9) / 1e9, rule: "markup 5% on list" });
+  expect(priceOf(store, "sarvam/sarvam-105b")).toMatchObject({ input: Math.round((10 / 90) * 1e9) / 1e9, rule: "markup 0% on list" });
   const route = store.db.prepare("SELECT endpoint, ref, key_env, auth_header FROM catalog_routes WHERE item_id='deepseek/deepseek-v4.1-flash-1017' AND source='sarvam'").get();
   expect(route).toEqual({ endpoint: "https://api.sarvam.ai/v2/chat/completions", ref: "deepseekv4.1-flash-1017", key_env: "SARVAM_API_KEY", auth_header: "api-subscription-key" });
   // An existing model keeps its name and list price.
-  expect(await shown("deepseek/deepseek-v4.1-flash-1017")).toMatchObject({ name: "DeepSeek V4.1 Flash 1017", input: ["0.315", "1M tokens"] });
+  expect(await shown("deepseek/deepseek-v4.1-flash-1017")).toMatchObject({ name: "DeepSeek V4.1 Flash 1017", input: ["0.3", "1M tokens"] });
   // With the key set, calls go to Sarvam (cheaper) with the key in Sarvam's header, at the same price.
   process.env.SARVAM_API_KEY = "sk_sarvam_123456";
   const sent: Headers[] = [];
@@ -218,9 +218,9 @@ it("adds Sarvam from its provider file: a new model, and cheaper routes to model
   const r = (await api("/api/ai/try", { model: "deepseek/deepseek-v4.1-flash-1017", prompt: "hi", maxTokens: 10 })).data;
   expect(calls.at(-1)).toMatchObject({ url: "https://api.sarvam.ai/v2/chat/completions", auth: null, body: { model: "deepseekv4.1-flash-1017" } });
   expect(sent.at(-1)!.get("api-subscription-key")).toBe("sk_sarvam_123456");
-  expect(r.costMicro).toBe(315_000);
+  expect(r.costMicro).toBe(300_000);
   const row = store.db.prepare("SELECT source, cost_micro, charged_micro FROM usage_calls ORDER BY id DESC LIMIT 1").get();
-  expect(row).toEqual({ source: "sarvam", cost_micro: Math.ceil(1_000_000 * Math.round((14 / 90) * 1e9) / 1e9), charged_micro: 315_000 });
+  expect(row).toEqual({ source: "sarvam", cost_micro: Math.ceil(1_000_000 * Math.round((14 / 90) * 1e9) / 1e9), charged_micro: 300_000 });
   delete process.env.SARVAM_API_KEY;
 });
 
@@ -236,5 +236,5 @@ it("adds a Google AI Studio route for each model the key can call that the catal
   expect(out.added).toEqual(["google/gemini-2.5-flash-lite", "google/gemini-3.8-flash"]);
   expect(out.notInCatalog).toEqual(["gemini-unheard-of"]);
   expect(store.db.prepare("SELECT endpoint, ref, key_env, auth_header, cost_in, cost_out FROM catalog_routes WHERE item_id='google/gemini-2.5-flash-lite' AND source='google'").get()).toEqual({ endpoint: GOOGLE.chat, ref: "gemini-2.5-flash-lite", key_env: "GEMINI_API_KEY", auth_header: null, cost_in: 0.1, cost_out: 0.4 });
-  expect(priceOf(store, "google/gemini-2.5-flash-lite").input).toBe(0.105);
+  expect(priceOf(store, "google/gemini-2.5-flash-lite").input).toBe(0.1);
 });

@@ -10,7 +10,7 @@ import type { ServiceAdapters } from "../server/adapters";
 import { inject } from "./inject";
 
 const MODEL = "anthropic/claude-haiku-4.5";
-// The catalog keeps cost prices; what's shown and charged is cost × (1 + markup), 5% unless set.
+// The catalog keeps cost prices; what's shown and charged is cost × (1 + markup), at cost unless set.
 const seed = seedModels.find((m) => m.id === MODEL)!;
 const priced = (percent: number) => [seed.input!, seed.output!].map((v) => Math.round(v * (1 + percent / 100) * 1e9) / 1e9);
 let app: Express, store: Store, cookie: string, workspace: string, services: ServiceAdapters;
@@ -66,7 +66,7 @@ it("follows AI_MARKUP_PERCENT for both the price shown and the amount charged", 
     const [inPrice, outPrice] = priced(percent);
     return Math.ceil(1000 * inPrice + 500 * outPrice);
   };
-  for (const [setting, percent] of [["0", 0], ["20", 20], ["nonsense", 5], ["-3", 5]] as const) {
+  for (const [setting, percent] of [["0", 0], ["20", 20], ["nonsense", 0], ["-3", 0]] as const) {
     process.env.AI_MARKUP_PERCENT = setting;
     const r = (await api("/api/ai/try", { model: MODEL, prompt: "hi", maxTokens: 600 })).data;
     expect(r.costMicro, `AI_MARKUP_PERCENT=${setting}`).toBe(cost(percent));
@@ -75,7 +75,7 @@ it("follows AI_MARKUP_PERCENT for both the price shown and the amount charged", 
     expect(Number(shown.input[0])).toBeCloseTo(priced(percent)[0], 9);
   }
   delete process.env.AI_MARKUP_PERCENT;
-  expect((await api("/api/ai/try", { model: MODEL, prompt: "hi", maxTokens: 600 })).data.costMicro).toBe(cost(5));
+  expect((await api("/api/ai/try", { model: MODEL, prompt: "hi", maxTokens: 600 })).data.costMicro).toBe(cost(0));
 });
 
 it("charges the listed price for the tokens used, with the operator's key, and refuses calls it cannot pay for", async () => {
@@ -83,7 +83,7 @@ it("charges the listed price for the tokens used, with the operator's key, and r
   expect(gateway).toHaveLength(0);
   grantCredits(store, workspace, 1_000_000, "operator");
   const r = (await api("/api/ai/try", { model: MODEL, prompt: "hi", maxTokens: 600 })).data;
-  const [inPrice, outPrice] = priced(5);
+  const [inPrice, outPrice] = priced(0);
   const expected = Math.ceil(1000 * inPrice + 500 * outPrice);
   expect(r).toMatchObject({ text: "echo: hi", inputTokens: 1000, outputTokens: 500, costMicro: expected });
   expect(gateway[0]).toMatchObject({ auth: "Bearer vck_operator_key_123456", body: { model: MODEL, max_tokens: 600 } });

@@ -33,8 +33,8 @@ export const instantConfigured = () => live().length > 0;
 export function instantMarkup() {
   const stored = defaultMarkup("instant");
   if (stored !== null) return stored;
-  const n = Number(process.env.INSTANT_MARKUP_PERCENT ?? 5);
-  return Number.isFinite(n) && n >= 0 && n <= 1000 ? n : 5;
+  const n = Number(process.env.INSTANT_MARKUP_PERCENT ?? 0);
+  return Number.isFinite(n) && n >= 0 && n <= 1000 ? n : 0;
 }
 
 // ── The union catalog ────────────────────────────────────────────────────────
@@ -180,14 +180,16 @@ export function startInstantSync(store: Store) {
 
 // ── Quotes ───────────────────────────────────────────────────────────────────
 // A tool's price is the cheapest route's cost times (1 + INSTANT_MARKUP_PERCENT/100), rounded up to
-// $0.0001, worked out when asked so a new markup applies on restart. A price the operator sets for
+// a whole micro-dollar, worked out when asked so a new markup applies on restart. A price the operator sets for
 // a tool is stored and wins over it.
+const microUp = (micro: number) => Math.ceil(Number(micro.toFixed(3))); // round up, ignoring floating-point dust
 function autoQuote(t: Pick<InstantTool, "routes" | "best">): number | undefined {
   const costs = t.routes.map((x) => x.costUsd).filter((v): v is number => v !== null);
   if (!costs.length) return undefined;
   // From the cheapest route: a dearer route is used only while its cost still fits under the quote.
   const cheapest = Math.min(...costs);
-  const quote = cheapest === 0 ? 0 : Math.ceil((cheapest * (1 + instantMarkup() / 100) * 1_000_000) / 100) * 100;
+  const quote = microUp(cheapest * (1 + instantMarkup() / 100) * 1_000_000);
+  // A routed tool needs room above its cheapest provider; the call is charged what it really cost.
   return t.best ? Math.max(quote, 2000) : quote;
 }
 const operatorQuotes = (store: Store) =>
@@ -412,7 +414,7 @@ export async function callInstant(store: Store, identity: Identity, input: unkno
   const quote = quoteOf(store, t.id);
   if (quote === undefined) throw fail(`"${t.id}" has no price yet, so it can't be called.`, 409);
   // What a source may charge for this call: the quote less the margin, so it never costs more than it earns.
-  const ceilingMicro = Math.floor(quote / (1 + instantMarkup() / 100));
+  const ceilingMicro = Math.floor(quote / (1 + instantMarkup() / 100) + 1e-6);
   const s = aiSummary(store, w);
   if (!s.enabled) throw fail("An admin has turned paid tools off for this workspace.");
   if (s.balance < quote) throw fail(`Not enough credit: this call costs $${usd(quote).toFixed(4)} and the balance is $${usd(s.balance).toFixed(2)}. An admin can add credit at ${creditLink()}.`, 402);
@@ -425,7 +427,7 @@ export async function callInstant(store: Store, identity: Identity, input: unkno
   const byId = new Map(live().map((x) => [x.id, x]));
   const plan = t.routes
     .filter((r) => byId.has(r.upstream) && !breakerOpen(r.upstream))
-    .map((r) => ({ r, cost: r.costUsd === null ? ceilingMicro : Math.ceil(r.costUsd * 1_000_000) }))
+    .map((r) => ({ r, cost: r.costUsd === null ? ceilingMicro : microUp(r.costUsd * 1_000_000) }))
     .filter(({ r, cost }) => cost <= ceilingMicro && (ws.get(r.upstream)?.micro ?? Infinity) >= Math.max(cost, r.best ? ceilingMicro : cost))
     .sort((x, y) => x.cost - y.cost);
   if (!plan.length) throw fail("This tool is briefly unavailable. No credit was used; try again later or pick another tool.", 503);
@@ -455,7 +457,8 @@ export async function callInstant(store: Store, identity: Identity, input: unkno
       noteSuccess(source.id);
       if (out.refusal) throw fail(out.refusal, 400);
       if (out.status < 200 || (out.status >= 300 && out.status !== 202)) throw fail(`The provider answered HTTP ${out.status}: ${scrub(out.text).slice(0, 400)}`, 400);
-      charged = quote;
+      // A routed tool's quote is only a cap: charge the reported cost (plus any markup) when there is one.
+      charged = t.best && out.costMicro > 0 && !operatorQuotes(store).has(t.id) ? Math.min(quote, microUp(out.costMicro * (1 + instantMarkup() / 100))) : quote;
       store.audit(w, identity.user, "instant.call", `${t.id} · ${out.status} · $${usd(charged).toFixed(6)}`);
       // Both sides of the sale in the ledger: what the source charged OrbytLink, and what the workspace paid.
       recordCall(store, { workspace: w, user: identity.user, via, item: `instant:${t.id}`, kind: "instant", source: source.id, ref: r.ref, status: "ok", unitsIn: 1, costMicro: out.costMicro, costBasis: "reported", chargedMicro: charged });

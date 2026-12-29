@@ -8,9 +8,9 @@ new Function("window", fs.readFileSync("landing/model-data.js", "utf8"))(w);
 const { updatedAt, models } = w.orbytModels;
 // Bump when the rows change shape, so servers refresh the rows the seed owns.
 const SEED_VERSION = 2;
-// The snapshot's amounts include the 5% markup it was built with; the database keeps cost prices and
+// The snapshot's amounts are cost prices; the database keeps them and
 // applies AI_MARKUP_PERCENT live.
-const cost = (r) => (r ? Math.round((Number(r.amount) / 1.05) * 1e6) / 1e6 : null);
+const cost = (r) => (r ? Math.round(Number(r.amount) * 1e6) / 1e6 : null);
 const rows = models.map((m) => ({
   id: m.id,
   name: m.name,

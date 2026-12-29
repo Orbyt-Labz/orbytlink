@@ -30,8 +30,6 @@ const pay = (orderId: string, patch: Record<string, unknown> = {}) => orders.set
 beforeEach(async () => {
   process.env.CASHFREE_APP_ID = "app_test_id";
   process.env.CASHFREE_SECRET_KEY = SECRET;
-  process.env.PAYMENT_FEE_PERCENT = "5";
-  process.env.PAYMENT_FEE_FIXED_USD = "0.5";
   process.env.USD_INR_RATE = "90";
   process.env.GST_PERCENT_INR = "18";
   orders = new Map();
@@ -69,26 +67,28 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const k of ["DODO_PAYMENTS_API_KEY", "DODO_PRODUCT_ID", "DODO_PAYMENTS_WEBHOOK_KEY", "DODO_PAYMENTS_ENVIRONMENT", "DODO_FEE_PERCENT", "DODO_FEE_FIXED_USD", "CASHFREE_APP_ID", "CASHFREE_SECRET_KEY", "CASHFREE_ENV", "PAYMENT_FEE_PERCENT", "PAYMENT_FEE_FIXED_USD", "USD_INR_RATE", "GST_PERCENT_INR"]) delete process.env[k];
+  for (const k of ["DODO_PAYMENTS_API_KEY", "DODO_PRODUCT_ID", "DODO_PAYMENTS_WEBHOOK_KEY", "DODO_PAYMENTS_ENVIRONMENT", "CASHFREE_APP_ID", "CASHFREE_SECRET_KEY", "CASHFREE_ENV", "PAYMENT_FEE_PERCENT", "USD_INR_RATE", "GST_PERCENT_INR"]) delete process.env[k];
 });
 
-it("prices a bundle as credit + processing fee, then GST on top for rupees", () => {
-  // (25 + 0.5) / 0.95 = 26.842, rounded up to the cent; the fee is what is left after the credit.
-  expect(quote(25, "USD")).toEqual({ currency: "USD", credit: 25, fee: 1.85, tax: 0, total: 26.85 });
-  // ₹ price before tax is whole rupees: 26.842 * 90 = 2415.8 -> 2416; GST 18% = 434.88.
-  expect(quote(25, "INR")).toMatchObject({ currency: "INR", credit: 25, tax: 434.88, total: 2850.88 });
-  // After Cashfree's cut (5% + 0.5) the dollar price leaves the whole credit.
-  expect(26.85 - (26.85 * 0.05 + 0.5)).toBeGreaterThanOrEqual(25);
+it("prices a bundle as credit + 8% for payment fees, then GST on top for rupees", () => {
+  expect([10, 25, 50, 100].map((c) => quote(c, "USD").total)).toEqual([10.8, 27, 54, 108]);
+  expect(quote(25, "USD")).toEqual({ currency: "USD", credit: 25, fee: 2, tax: 0, total: 27 });
+  // 27 * 90 = 2430 rupees; GST 18% = 437.40.
+  expect(quote(25, "INR")).toEqual({ currency: "INR", credit: 25, fee: 180, tax: 437.4, total: 2867.4 });
+  process.env.GST_PERCENT_INR = "0";
+  expect([10, 25, 50, 100].map((c) => quote(c, "INR").total)).toEqual([972, 2430, 4860, 9720]);
+  process.env.PAYMENT_FEE_PERCENT = "10";
+  expect(quote(25, "USD").total).toBe(27.5);
 });
 
 it("opens a Cashfree order with the right amount, return and notify URLs, and no card data", async () => {
   const o = await buy(25, "USD");
-  expect(o).toMatchObject({ paymentSessionId: `session_${o.orderId}`, mode: "sandbox", quote: { total: 26.85 } });
+  expect(o).toMatchObject({ paymentSessionId: `session_${o.orderId}`, mode: "sandbox", quote: { total: 27 } });
   const sent = calls[0];
   expect(sent.url).toBe("https://sandbox.cashfree.com/pg/orders");
   expect(sent.headers.get("x-client-id")).toBe("app_test_id");
   expect(sent.headers.get("x-client-secret")).toBe(SECRET);
-  expect(sent.body).toMatchObject({ order_id: o.orderId, order_amount: 26.85, order_currency: "USD", order_meta: { notify_url: "http://127.0.0.1:3100/api/payments/webhook", return_url: expect.stringContaining("pay_order={order_id}") } });
+  expect(sent.body).toMatchObject({ order_id: o.orderId, order_amount: 27, order_currency: "USD", order_meta: { notify_url: "http://127.0.0.1:3100/api/payments/webhook", return_url: expect.stringContaining("pay_order={order_id}") } });
   expect(JSON.stringify(sent.body)).not.toMatch(/card/i);
   expect((await api("/api/payments")).data.history[0]).toMatchObject({ orderId: o.orderId, status: "created", creditUsd: 25 });
   // Unknown amounts and currencies are refused before Cashfree is called.
@@ -186,13 +186,13 @@ it("sends dollar orders to Dodo and rupee orders to Cashfree", async () => {
   useDodo();
   const info = (await api("/api/payments")).data;
   expect(info).toMatchObject({ currencies: ["INR", "USD"], providers: { INR: "cashfree", USD: "dodo" } });
-  // Dodo's cut by default: 5.5% + $0.40, and tax is added on Dodo's page.
-  expect(quote(25, "USD")).toEqual({ currency: "USD", credit: 25, fee: 1.88, tax: 0, total: 26.88, taxAtCheckout: true });
+  // The same 8%, and tax is added on Dodo's page.
+  expect(quote(25, "USD")).toEqual({ currency: "USD", credit: 25, fee: 2, tax: 0, total: 27, taxAtCheckout: true });
   const usd = await buy(25, "USD");
   expect(usd).toMatchObject({ provider: "dodo", checkoutUrl: "https://test.checkout.dodopayments.com/session/cks_1", mode: "test_mode" });
   const sent = calls.find((c) => c.url === "https://test.dodopayments.com/checkouts")!;
   expect(sent.headers.get("authorization")).toBe("Bearer dodo_test_key");
-  expect(sent.body).toMatchObject({ product_cart: [{ product_id: "pdt_credit", quantity: 1, amount: 2688 }], metadata: { order_id: usd.orderId }, return_url: `http://127.0.0.1:3100/?pay_order=${usd.orderId}#settings` });
+  expect(sent.body).toMatchObject({ product_cart: [{ product_id: "pdt_credit", quantity: 1, amount: 2700 }], metadata: { order_id: usd.orderId }, return_url: `http://127.0.0.1:3100/?pay_order=${usd.orderId}#settings` });
   const inr = await buy(25, "INR");
   expect(inr).toMatchObject({ provider: "cashfree", paymentSessionId: `session_${inr.orderId}` });
   expect(calls.filter((c) => c.url.includes("cashfree"))).toHaveLength(1);

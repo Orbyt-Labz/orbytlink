@@ -14,14 +14,13 @@ import { grantCredits } from "./ai.js";
 //
 //   CASHFREE_APP_ID, CASHFREE_SECRET_KEY   from the Cashfree dashboard (use the sandbox pair first)
 //   CASHFREE_ENV                           "sandbox" (default) or "production"
-//   PAYMENT_FEE_PERCENT / PAYMENT_FEE_FIXED_USD   Cashfree's cut, added to the price so the credit is paid in full
+//   PAYMENT_FEE_PERCENT                    added on top of the credit to cover payment and transaction fees (8)
 //   USD_INR_RATE                           rupees per dollar for ₹ prices
 //   GST_PERCENT_INR                        GST added to ₹ prices (0 until you are registered)
 //   DODO_PAYMENTS_API_KEY                  from the Dodo dashboard (a dodo_test_ key first)
 //   DODO_PAYMENTS_ENVIRONMENT              "test_mode" (default) or "live_mode"
 //   DODO_PAYMENTS_WEBHOOK_KEY              the endpoint's signing secret (whsec_…)
 //   DODO_PRODUCT_ID                        a one-time, pay-what-you-want USD product; the amount is set per order
-//   DODO_FEE_PERCENT / DODO_FEE_FIXED_USD  Dodo's cut on dollar orders (international cards: 5.5% + $0.40)
 export const cashfreeConfigured = () => !!process.env.CASHFREE_APP_ID && !!process.env.CASHFREE_SECRET_KEY;
 export const dodoConfigured = () => !!process.env.DODO_PAYMENTS_API_KEY && !!process.env.DODO_PRODUCT_ID;
 export const paymentsConfigured = () => cashfreeConfigured() || dodoConfigured();
@@ -54,29 +53,24 @@ const env = (name: string, fallback: number, min: number, max: number) => {
   return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
 };
 export const pricing = () => ({
-  feePercent: env("PAYMENT_FEE_PERCENT", 3, 0, 30),
-  feeFixedUsd: env("PAYMENT_FEE_FIXED_USD", 0, 0, 10),
+  feePercent: env("PAYMENT_FEE_PERCENT", 8, 0, 30),
   usdInr: env("USD_INR_RATE", 90, 1, 1000),
   gstPercent: env("GST_PERCENT_INR", 0, 0, 50),
-  dodoFeePercent: env("DODO_FEE_PERCENT", 5.5, 0, 30),
-  dodoFeeFixedUsd: env("DODO_FEE_FIXED_USD", 0.4, 0, 10),
 });
 
 export type Currency = "USD" | "INR";
-// What a bundle costs: the credit, plus enough to cover the processing fee, plus tax where it applies.
+// What a bundle costs: the credit, plus a flat percentage for payment and transaction fees, plus tax
+// where it applies. Usage is sold at cost, so this fee is all that covers the payment provider's cut.
 // Dodo adds sales tax on its own checkout page, so a Dodo quote says so instead of including it.
 export function quote(creditUsd: number, currency: Currency) {
   const p = pricing();
-  if (currency === "USD" && providerFor("USD") === "dodo") {
-    const price = Math.ceil(((creditUsd + p.dodoFeeFixedUsd) / (1 - p.dodoFeePercent / 100)) * 100) / 100;
-    return { currency, credit: creditUsd, fee: Math.round((price - creditUsd) * 100) / 100, tax: 0, total: price, taxAtCheckout: true };
-  }
-  const gross = (creditUsd + p.feeFixedUsd) / (1 - p.feePercent / 100); // price before tax, in dollars
+  const gross = creditUsd * (1 + p.feePercent / 100); // price before tax, in dollars
+  const up = (n: number) => Math.ceil(Number(n.toFixed(6))); // round up, ignoring floating-point dust
   if (currency === "USD") {
-    const price = Math.ceil(gross * 100) / 100;
-    return { currency, credit: creditUsd, fee: Math.round((price - creditUsd) * 100) / 100, tax: 0, total: price };
+    const price = up(gross * 100) / 100;
+    return { currency, credit: creditUsd, fee: Math.round((price - creditUsd) * 100) / 100, tax: 0, total: price, ...(providerFor("USD") === "dodo" ? { taxAtCheckout: true } : {}) };
   }
-  const price = Math.ceil(gross * p.usdInr); // whole rupees
+  const price = up(gross * p.usdInr); // whole rupees
   const tax = Math.round(((price * p.gstPercent) / 100) * 100) / 100;
   return { currency, credit: creditUsd, fee: Math.round((price - creditUsd * p.usdInr) * 100) / 100, tax, total: Math.round((price + tax) * 100) / 100 };
 }

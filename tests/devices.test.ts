@@ -112,7 +112,7 @@ it("runs in the person's own browser first, costing only the decisions", async (
   expect(dev.seen[1]).toMatchObject({ action: "type", index: 0, text: "pro", enter: true });
   // The server's browser was never touched and no per-action fee was charged.
   expect(serverCalls).toEqual([]);
-  const decision = Math.ceil(2000 * 0.0441);
+  const decision = Math.ceil(2000 * 0.042);
   expect(r.costMicro).toBe(2 * decision);
   expect((await api("/api/ai")).data.balance).toBe(before - r.costMicro);
   dev.stop();

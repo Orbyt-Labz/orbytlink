@@ -414,7 +414,7 @@ function Markups({ markups, onSaved }: { markups: Data; onSaved: (message: strin
 function EditPrice({ row, markups, onClose, onSaved }: { row: Data; markups?: Data; onClose: () => void; onSaved: (m: string) => void }) {
   const tool = row.type === "tool";
   const [rule, setRule] = useState<string>(row.rule === "unpriced" ? "fixed" : row.rule);
-  const [markup, setMarkup] = useState(String(row.markup_pct ?? (tool ? markups?.instant.percent : markups?.ai.percent) ?? 5));
+  const [markup, setMarkup] = useState(String(row.markup_pct ?? (tool ? markups?.instant.percent : markups?.ai.percent) ?? 0));
   const [pin, setPin] = useState(row.price_in === null ? "" : String(row.price_in));
   const [pout, setPout] = useState(row.price_out === null ? "" : String(row.price_out));
   const [busy, setBusy] = useState(false);

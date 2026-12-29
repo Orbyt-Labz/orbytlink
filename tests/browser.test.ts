@@ -104,8 +104,8 @@ it("drives the page with decision models only, charging their tokens plus a fee 
   expect(calls.some((c) => c.url.endsWith("/chat/completions"))).toBe(false);
   expect(calls.find((c) => c.url.endsWith("/act"))!.body).toMatchObject({ action: "type", index: 0, text: "pro", enter: true });
   expect(calls.at(-1)).toMatchObject({ url: "http://scraper.internal:8700/session/s1", method: "DELETE" });
-  // Two decisions: 2000 input tokens at Jev's $0.042 (cost) × 1.05 per 1M, plus one step's fee.
-  const decision = Math.ceil(2000 * 0.0441);
+  // Two decisions: 2000 input tokens at Jev's $0.042 per 1M, at cost, plus one step's fee.
+  const decision = Math.ceil(2000 * 0.042);
   expect(r.costMicro).toBe(2 * decision + 1_000);
   expect(await balance()).toBe(1_000_000 - r.costMicro);
   expect((await api("/api/ai")).data.usage.map((u: any) => u.model)).toEqual(["orbytlink/browser-step", "typesafe-ai/jev", "typesafe-ai/jev"]);

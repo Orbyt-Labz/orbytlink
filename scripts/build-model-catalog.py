@@ -1,4 +1,4 @@
-"""Build the public model catalog from a dated snapshot; prices include a 5% markup.
+"""Build the public model catalog from a dated snapshot; prices are at cost (no markup).
 Refresh docs/ai-models-snapshot.json from its source before regenerating.
 Supplemental rates are verified against the individual model pages, 2026-11-04.
 """
@@ -28,7 +28,7 @@ rate_units={
  # The public model pages list search prices per 1,000 requests.
  'web_search':('Web search','1K requests',1), 'maps_search':('Maps search','1K requests',1),
  'cost_per_million_tokens':('Video tokens','1M video tokens',1)}
-def money(value,multiplier=1):return format(Decimal(str(value))*Decimal('1.05')*Decimal(multiplier),'f')
+def money(value,multiplier=1):return format(Decimal(str(value))*Decimal(multiplier),'f')
 def label(key):return key.replace('_',' ').capitalize()
 def build_rates(pricing,typ):
  rates=[]

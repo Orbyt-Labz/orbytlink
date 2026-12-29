@@ -189,7 +189,7 @@ describe("connection", () => {
     grantCredits(store, w, 1_000_000, "test");
     const r = (await seo("keyword_research", { project: p.id, seeds: ["coffee beans"] })).data;
     expect(r.rows.map((x: any) => x.keyword)).toEqual(["coffee beans", "espresso beans"]);
-    expect(r.cost).toBeGreaterThan(0.0101); // the Instant price, markup included
+    expect(r.cost).toBe(0.0101); // the Instant price: at cost
     expect(sent[0]).toMatchObject({ path: "/dataforseo_labs/google/keyword_ideas/live", body: [{ keywords: ["coffee beans"], location_code: 2840 }] });
     expect(aiSummary(store, w).balance).toBe(1_000_000 - Math.round(r.cost * 1e6));
     expect((await seo("spend")).data.month).toBe(r.cost);
@@ -199,7 +199,7 @@ describe("connection", () => {
     // Rank checks: no queue on Instant, so each keyword is asked live in the background.
     await seo("save_keywords", { project: p.id, keywords: ["coffee beans", "bean there"], track: true });
     const before = (await seo("get_project", { project: p.id })).data.rankCheck;
-    expect(before.usd).toBeGreaterThan(0.004);
+    expect(before.usd).toBe(0.004);
     const c = (await seo("check_rankings", { project: p.id })).data;
     expect(c.posted).toBe(2);
     await processLiveRanks(store, services);

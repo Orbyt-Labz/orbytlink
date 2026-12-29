@@ -86,8 +86,8 @@ it("merges the same call from several sources into one tool, and keeps the rest 
 it("quotes each tool once from its cheapest route plus the markup, and keeps the operator's price", async () => {
   setSources([fake("a", [route("a", "x", { id: "serper.web.search", costUsd: 0.001 })]), fake("b", [route("b", "y", { key: "serper:ANY /search", method: "ANY", costUsd: 0.0034 })])]);
   await syncCatalog(store);
-  // $0.001 + 5% = $0.00105, rounded up to the next $0.0001: $0.0011.
-  expect(instantTool(store, "serper.web.search").price.usd).toBe(0.0011);
+  // At cost by default.
+  expect(instantTool(store, "serper.web.search").price.usd).toBe(0.001);
   // A new markup applies at once, with nothing to recompute: $0.001 + 20% = $0.0012.
   process.env.INSTANT_MARKUP_PERCENT = "20";
   expect(instantTool(store, "serper.web.search").price.usd).toBe(0.0012);
@@ -117,8 +117,8 @@ it("sends a call to the cheapest source with money for it, charges the quote, an
   expect(e.calls).toHaveLength(0);
   expect(b.calls).toHaveLength(1);
   expect(b.calls[0].input).toMatchObject({ body: { q: "coffee" }, tag: "ws_1" });
-  // The source may charge at most the quote less the 5% margin.
-  expect(b.calls[0].input.maxCostUsd).toBeCloseTo(0.00952, 5);
+  // The source may charge at most the quote, less any markup (none here).
+  expect(b.calls[0].input.maxCostUsd).toBeCloseTo(0.01, 6);
   expect(r).toMatchObject({ id: "serper.web.search", costUsd: 0.01, result: { ok: "b", note: "served by OrbytLink" } });
   expect(aiSummary(store, "ws_1").balance).toBe(990_000);
   // With money in e's wallet, e takes the next call and its wallet goes down by what it cost.
@@ -156,6 +156,26 @@ it("moves on when a source is down or out of money, stops on a refused request, 
   await expect(callInstant(store, me, { id: "serper.web.search", body: {} }, "agent")).rejects.toThrow(/briefly unavailable/);
   expect(aiSummary(store, "ws_1").balance).toBe(before);
   errors.mockRestore();
+});
+
+it("sells at cost to the micro-dollar, and charges a routed tool what the call really cost", async () => {
+  const a = fake("a", [
+    route("a", "x", { id: "play.reviews", key: "play:GET /reviews", costUsd: 0.00015 }),
+    route("a", "y", { id: "best.reddit", key: "best:best.reddit", best: true, costUsd: 0.0009 }),
+  ]);
+  setSources([a]);
+  await syncCatalog(store);
+  grantCredits(store, "ws_1", 1_000_000, "operator");
+  expect((await callInstant(store, me, { id: "play.reviews", body: {} }, "agent")).costUsd).toBe(0.00015);
+  // The $0.002 quote only caps the call.
+  a.next = () => ({ status: 200, json: {}, text: "{}", costMicro: 900 });
+  expect((await callInstant(store, me, { id: "best.reddit", body: {} }, "agent")).costUsd).toBe(0.0009);
+  expect(a.calls[1].input.maxCostUsd).toBe(0.002);
+  expect(aiSummary(store, "ws_1").balance).toBe(1_000_000 - 150 - 900);
+  // A markup still leaves the source its whole cost.
+  process.env.INSTANT_MARKUP_PERCENT = "5";
+  a.next = () => ({ status: 200, json: {}, text: "{}", costMicro: 150 });
+  expect((await callInstant(store, me, { id: "play.reviews", body: {} }, "agent")).costUsd).toBe(0.000158);
 });
 
 it("refuses a call the workspace can't pay for, before any source is asked", async () => {

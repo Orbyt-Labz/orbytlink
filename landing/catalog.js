@@ -37,7 +37,7 @@
     document.querySelector('#provider-filter').hidden = view !== 'models';
     const priceNote = document.querySelector('#model-price-note');
     priceNote.hidden = view !== 'models';
-    priceNote.textContent = `USD · Prices include service fees · Updated ${window.orbytModels.updatedAt} · Units shown per rate`;
+    priceNote.textContent = `USD · At provider cost, no markup · Updated ${window.orbytModels.updatedAt} · Units shown per rate`;
     creator.value = state[view]?.provider || '';
     search.placeholder = `Search ${titles[view].toLowerCase()}`;
     search.setAttribute('aria-label', `Search ${titles[view].toLowerCase()}`);
