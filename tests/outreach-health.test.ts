@@ -73,7 +73,8 @@ it("reads a domain's SPF, DKIM and DMARC, and says how to fix what is missing", 
   const fresh = () => store.db.exec("DELETE FROM ob_domains");
   let d = await domain();
   expect([d.status, d.checks.map((c: any) => c.ok)]).toEqual(["attention", [false, false, false]]);
-  expect(d.notes[0].fix).toContain("v=spf1 include:_spf.google.com ~all");
+  expect(d.checks[0].record).toEqual({ name: "acme.example", value: "v=spf1 include:_spf.google.com ~all" });
+  expect(d.notes[0].short).toBe("SPF needs setup");
   // Kept for a day, so opening the page doesn't look them up each time.
   const before = lookups;
   await domain(false);

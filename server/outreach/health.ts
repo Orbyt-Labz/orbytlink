@@ -14,7 +14,7 @@ let txt = realTxt;
 export const setTxt = (fn: Txt | null) => (txt = fn ?? realTxt); // tests
 
 // ── The domain's records ─────────────────────────────────────────────────────
-export type Check = { id: "spf" | "dkim" | "dmarc"; ok: boolean | null; found: string; fix?: string }; // ok null: couldn't look
+export type Check = { id: "spf" | "dkim" | "dmarc"; ok: boolean | null; found: string; fix?: string; record?: { name: string; value: string } }; // ok null: couldn't look
 const PERSONAL = new Set(["gmail.com", "googlemail.com"]);
 // The TXT records at a name: none is an answer, a lookup that failed is not.
 async function records(name: string) {
@@ -40,15 +40,15 @@ const unknown = (id: Check["id"]): Check => ({ id, ok: null, found: "Couldn't lo
 export async function checkDomain(domain: string): Promise<Check[]> {
   const spf = async (): Promise<Check> => {
     const all = (await records(domain)).filter(isSpf);
-    if (!all.length) return { id: "spf", ok: false, found: "No SPF record.", fix: `Add a TXT record at ${domain}: v=spf1 include:_spf.google.com ~all. If you also send through other services, include them in the same record.` };
-    if (all.length > 1) return { id: "spf", ok: false, found: `${all.length} SPF records. Only one is allowed.`, fix: "Merge them into one TXT record." };
-    if (!(await allowsGoogle(all[0], { left: 10 }))) return { id: "spf", ok: false, found: "The SPF record doesn't include Google.", fix: "Add include:_spf.google.com to the existing SPF record, before its last part." };
+    if (!all.length) return { id: "spf", ok: false, found: "No SPF record.", fix: "Add this TXT record. If other services send for you, include them in the same record.", record: { name: domain, value: "v=spf1 include:_spf.google.com ~all" } };
+    if (all.length > 1) return { id: "spf", ok: false, found: `${all.length} SPF records. Only one is allowed.`, fix: "Merge them into one." };
+    if (!(await allowsGoogle(all[0], { left: 10 }))) return { id: "spf", ok: false, found: "The SPF record doesn't include Google.", fix: "Add this to your SPF record, before its last part.", record: { name: domain, value: "include:_spf.google.com" } };
     return { id: "spf", ok: true, found: "Google may send for this domain." };
   };
   const dkim = async (): Promise<Check> => {
     const key = (await records(`google._domainkey.${domain}`)).find((r) => /(^|;)\s*p=/i.test(r));
     if (key && /(^|;)\s*p=\s*[A-Za-z0-9+/]/i.test(key)) return { id: "dkim", ok: true, found: "Google's signing key is published." };
-    return { id: "dkim", ok: false, found: "No key under Google's usual name (google._domainkey).", fix: "In Google Admin, open Apps → Google Workspace → Gmail → Authenticate email. Generate a key, add it as a TXT record, then choose Start authentication. If you set DKIM up under another name, this check can't see it." };
+    return { id: "dkim", ok: false, found: "No key under Google's usual name (google._domainkey).", fix: "In Google Admin, go to Apps → Google Workspace → Gmail → Authenticate email. Generate a key, add it to your DNS, then start authentication. Already done under another name? You can ignore this." };
   };
   const dmarc = async (): Promise<Check> => {
     // A subdomain without its own record follows its parent's.
@@ -57,7 +57,7 @@ export async function checkDomain(domain: string): Promise<Check[]> {
       const r = (await records(`_dmarc.${labels.slice(i).join(".")}`)).find((x) => /^v=DMARC1/i.test(x));
       if (r) return { id: "dmarc", ok: true, found: `Policy: ${/(?:^|;)\s*p=\s*(\w+)/i.exec(r)?.[1]?.toLowerCase() ?? "none"}.` };
     }
-    return { id: "dmarc", ok: false, found: "No DMARC record.", fix: `Add a TXT record at _dmarc.${domain}: v=DMARC1; p=none` };
+    return { id: "dmarc", ok: false, found: "No DMARC record.", fix: "Add this TXT record.", record: { name: `_dmarc.${domain}`, value: "v=DMARC1; p=none" } };
   };
   return Promise.all([spf().catch(() => unknown("spf")), dkim().catch(() => unknown("dkim")), dmarc().catch(() => unknown("dmarc"))]);
 }
@@ -100,7 +100,7 @@ export function pauseIfBouncing(store: Store, w: string, apiId: string, now = Da
 
 // ── The report ───────────────────────────────────────────────────────────────
 type Level = "good" | "attention" | "risk" | "new";
-type Note = { text: string; fix?: string };
+type Note = { short: string; text: string; fix?: string }; // short: a few words for the table
 export async function health(store: Store, w: string, force = false, now = Date.now()) {
   const boxes = mailboxes(store, w);
   const domainOf = (email: string) => email.split("@")[1] || "";
@@ -110,13 +110,14 @@ export async function health(store: Store, w: string, force = false, now = Date.
     if (c.sent < MIN_SENT) return;
     const rate = (c.bounced / c.sent) * 100;
     const text = `${percent(c.bounced, c.sent)}% of emails bounced in 7 days.`;
+    const short = `${percent(c.bounced, c.sent)}% bounced`;
     const fix = "Check the addresses on your list before you send more, and remove old or guessed ones.";
-    if (rate >= limit) return ["risk", { text, fix }];
-    if (rate >= limit / 2) return ["attention", { text, fix }];
+    if (rate >= limit) return ["risk", { short, text, fix }];
+    if (rate >= limit / 2) return ["attention", { short, text, fix }];
   };
   const unsubscribeNote = (c: Counts): [Level, Note] | undefined =>
     c.people >= MIN_SENT && (c.unsubscribed / c.people) * 100 >= UNSUBSCRIBE_HIGH
-      ? ["attention", { text: `${percent(c.unsubscribed, c.people)}% of people unsubscribed in 30 days.`, fix: "Narrow the list to people the email is relevant to, or change the message." }]
+      ? ["attention", { short: `${percent(c.unsubscribed, c.people)}% unsubscribed`, text: `${percent(c.unsubscribed, c.people)}% of people unsubscribed in 30 days.`, fix: "Narrow the list to people the email is relevant to, or change the message." }]
       : undefined;
   const status = (notes: [Level, Note][], sent: number): Level => (notes.some(([l]) => l === "risk") ? "risk" : notes.length ? "attention" : sent < MIN_SENT ? "new" : "good");
   const report = (c7: Counts, c30: Counts, notes: ([Level, Note] | undefined)[]) => {
@@ -131,10 +132,10 @@ export async function health(store: Store, w: string, force = false, now = Date.
       apiId: b.apiId,
       email: b.email,
       ...report(c7, c30, [
-        b.pausedAt ? ["risk", { text: `Paused: ${b.pauseReason}`, fix: "Check the addresses on your list, then resume. It pauses again if new emails keep bouncing." }] : bounceNote(c7, b.bounceLimit),
-        !b.connected ? ["attention", { text: "The Gmail sign-in no longer works.", fix: "Connect this Gmail account again." }] : b.error ? ["attention", { text: b.error }] : undefined,
+        b.pausedAt ? ["risk", { short: "Paused: too many bounces", text: `Paused: ${b.pauseReason}`, fix: "Check the addresses on your list, then resume. It pauses again if new emails keep bouncing." }] : bounceNote(c7, b.bounceLimit),
+        !b.connected ? ["attention", { short: "Reconnect Gmail", text: "The Gmail sign-in no longer works.", fix: "Connect this Gmail account again." }] : b.error ? ["attention", { short: /connected again|reconnect/i.test(b.error) ? "Reconnect Gmail" : "Gmail error", text: b.error }] : undefined,
         unsubscribeNote(c30),
-        missing.length ? ["attention", { text: `${domainOf(b.email)} needs ${missing.join(" and ")}.`, fix: "See Domains below." }] : undefined,
+        missing.length ? ["attention", { short: "Domain needs setup", text: `${domainOf(b.email)} needs ${missing.join(" and ")}.`, fix: "See Domains below." }] : undefined,
       ]),
     };
   });
@@ -149,7 +150,7 @@ export async function health(store: Store, w: string, force = false, now = Date.
       mailboxes: at.length,
       checks,
       checkedAt,
-      ...report(c7, c30, [bounceNote(c7, Math.min(...at.map((b) => b.bounceLimit))), unsubscribeNote(c30), ...checks.filter((c) => c.ok === false).map((c): [Level, Note] => ["attention", { text: `${c.id.toUpperCase()}: ${c.found}`, fix: c.fix }])]),
+      ...report(c7, c30, [bounceNote(c7, Math.min(...at.map((b) => b.bounceLimit))), unsubscribeNote(c30), ...checks.filter((c) => c.ok === false).map((c): [Level, Note] => ["attention", { short: `${c.id.toUpperCase()} needs setup`, text: `${c.id.toUpperCase()}: ${c.found}`, fix: c.fix }])]),
     };
   });
   // By the week the emails went out (from Monday), newest first.

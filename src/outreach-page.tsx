@@ -860,44 +860,55 @@ function Suppression({ call, setError, admin }: { call: Call; setError: (m: stri
 }
 
 // ── Mailboxes ────────────────────────────────────────────────────────────────
-// How each mailbox and domain is doing (server/outreach/health.ts), with the reason and the fix.
-const HEALTH: Record<string, [string, string]> = { good: ["good", "Good"], attention: ["pending", "Needs attention"], risk: ["bad", "At risk"], new: ["", "Too few emails to judge"] };
-const Health = ({ h }: { h?: Data }) => {
+// How each mailbox and domain is doing (server/outreach/health.ts): the status and, for a mailbox, a
+// few words why. The full reason is in the tooltip; how to fix a domain is behind its Fix button.
+const HEALTH: Record<string, [string, string]> = { good: ["good", "Good"], attention: ["pending", "Needs attention"], risk: ["bad", "At risk"], new: ["", "New"] };
+const Health = ({ h, why }: { h?: Data; why?: boolean }) => {
   if (!h) return <span className="muted">Checking…</span>;
   const [cls, label] = HEALTH[h.status] ?? ["", h.status];
   return (
     <>
-      <span className={`status ${cls}`}><i />{label}</span>
-      {h.notes.map((n: Data) => <small key={n.text}>{n.text}{n.fix ? ` ${n.fix}` : ""}</small>)}
+      <span className={`status ${cls}`} title={h.notes.map((n: Data) => n.text).join(" ")}><i />{label}</span>
+      {why && h.notes[0] && <small>{h.notes[0].short}</small>}
     </>
   );
 };
 const rate = (r: number, n: number, of: number) => (of ? <>{r}%<small>{n} of {of}</small></> : "–");
 function DomainsPanel({ domains, onCheck, checking }: { domains: Data[]; onCheck: () => void; checking: boolean }) {
+  const [fixing, setFixing] = useState<Data | null>(null);
   const check = (d: Data, id: string) => {
-    if (d.managed) return "Google";
-    const c = d.checks.find((x: Data) => x.id === id);
-    return <span className={`status ${!c || c.ok === null ? "" : c.ok ? "good" : "pending"}`} title={c?.found}><i />{!c || c.ok === null ? "Unknown" : c.ok ? "Set up" : "Fix"}</span>;
+    const c = d.managed ? { ok: true } : d.checks.find((x: Data) => x.id === id);
+    if (c?.ok === false) return <button className="secondary compact" aria-label={`Fix ${id.toUpperCase()} for ${d.domain}`} onClick={() => setFixing({ ...c, domain: d.domain })}>Fix</button>;
+    return <span className={`status ${c?.ok ? "good" : ""}`} title={c?.found}><i />{c?.ok ? "OK" : "Unknown"}</span>;
   };
   return (
     <Section title="Domains" action={<button className="secondary compact" disabled={checking} onClick={onCheck}>{checking ? "Checking…" : "Check again"}</button>}>
       <div className="table-scroll">
         <table>
-          <thead><tr><th>Domain</th><th>Health</th><th>SPF</th><th>DKIM</th><th>DMARC</th><th>Bounced, 7 days</th></tr></thead>
+          <thead><tr><th>Domain</th><th>Health</th><th>SPF</th><th>DKIM</th><th>DMARC</th></tr></thead>
           <tbody>
             {domains.map((d) => (
               <tr key={d.domain}>
-                <td><strong>{d.domain}</strong><small>{d.managed ? "Google looks after its records" : `${d.mailboxes} mailbox${d.mailboxes === 1 ? "" : "es"} · checked ${when(d.checkedAt)}`}</small></td>
-                <td className="health-cell"><Health h={d} /></td>
+                <td><strong>{d.domain}</strong></td>
+                <td><Health h={d} why={!d.checks.some((c: Data) => c.ok === false)} /></td>
                 <td>{check(d, "spf")}</td>
                 <td>{check(d, "dkim")}</td>
                 <td>{check(d, "dmarc")}</td>
-                <td>{rate(d.bounceRate7, d.bounced7, d.sent7)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {fixing && (
+        <Modal title={`${fixing.id.toUpperCase()} for ${fixing.domain}`} subtitle={fixing.found} onClose={() => setFixing(null)}>
+          <div className="form-body">
+            <p>{fixing.fix}</p>
+            {fixing.record && <label className="field"><span>Name</span><input readOnly value={fixing.record.name} onFocus={(e) => e.target.select()} /></label>}
+            {fixing.record && <label className="field"><span>Value</span><input readOnly value={fixing.record.value} onFocus={(e) => e.target.select()} /></label>}
+            <div className="form-footer"><button className="primary" onClick={() => setFixing(null)}>Done</button></div>
+          </div>
+        </Modal>
+      )}
     </Section>
   );
 }
@@ -962,7 +973,7 @@ function MailboxesView({ call, base, notify, setError, refresh }: Ctx) {
                   return (
                   <tr key={m.apiId}>
                     <td><strong>{m.email}</strong><small>{m.fromName || "No sender name"}{m.signature ? " · has a signature" : ""}</small></td>
-                    <td className="health-cell"><Health h={h} /></td>
+                    <td><Health h={h} why /></td>
                     <td>{m.sentToday} of {m.todayLimit}{m.todayLimit < m.dailyLimit && <small>rising to {m.dailyLimit}</small>}</td>
                     <td>{h ? rate(h.bounceRate7, h.bounced7, h.sent7) : "–"}</td>
                     <td>{h ? rate(h.replyRate30, h.replied30, h.people30) : "–"}</td>
