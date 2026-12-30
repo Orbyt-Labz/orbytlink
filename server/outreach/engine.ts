@@ -4,12 +4,13 @@
 //  2. send: at most one email per mailbox per pass, inside the campaign's sending window, its daily
 //     limit and the mailbox's own limit and spacing; follow-ups go in the same Gmail thread;
 //  3. watch: every 5 minutes each mailbox that sent is checked for replies and bounces; a reply or
-//     a bounce takes the lead out of the campaign.
+//     a bounce takes the lead out of the campaign, and too many bounces pause the mailbox (health.ts).
 import type { Store } from "../store.js";
 import { generate } from "../ai.js";
 import { defaultModel } from "../ai-media.js";
 import { origin } from "../mcp-oauth.js";
 import { personIn } from "../codeapps/runner.js";
+import { pauseIfBouncing } from "./health.js";
 import { headerOf, metadata, recent, sendMail } from "./gmail.js";
 import { DAY, addEvent, cleanEmail, followPlans, mailboxRow, mailboxes, stepsOf, stopEnrollment, suppress, suppressed, token, type Campaign, type Settings, type Window, DEFAULT_SETTINGS } from "./service.js";
 
@@ -106,7 +107,7 @@ export async function prepare(store: Store, now = Date.now()) {
     // The mailbox stays the same for the whole sequence (one thread); the first is the least used.
     let mailbox = e.mailbox as string | null;
     if (!mailbox) {
-      const usable = new Set(mailboxes(store, e.workspace).filter((m) => m.enabled && m.connected).map((m) => m.apiId));
+      const usable = new Set(mailboxes(store, e.workspace).filter((m) => m.enabled && m.connected && !m.pausedAt).map((m) => m.apiId));
       const choices = c.settings.mailboxes.filter((m) => usable.has(m));
       if (!choices.length) continue;
       const load = (m: string) => Number((store.db.prepare("SELECT count(*) n FROM ob_enrollments WHERE mailbox=? AND status='active'").get(m) as any).n);
@@ -146,10 +147,12 @@ export async function sendDue(store: Store, now = Date.now()) {
   store.db
     .prepare("UPDATE ob_messages SET status='failed', error='Interrupted while sending: check the mailbox''s Sent folder before you retry it.' WHERE status='sending' AND scheduled_at < ?")
     .run(now - 10 * 60_000);
+  // The oldest one of each campaign and mailbox: a mailbox that is paused or at its limit, with a long
+  // queue, doesn't keep the others waiting.
   const due = store.db
     .prepare(
-      `SELECT m.*, c.settings, c.name cname FROM ob_messages m JOIN ob_campaigns c ON c.id=m.campaign_id
-       WHERE m.status IN ('queued','approved') AND m.scheduled_at <= ? AND c.status='active' AND c.paused_at IS NULL AND c.deleted_at IS NULL ORDER BY m.scheduled_at LIMIT 500`,
+      `SELECT m.*, min(m.scheduled_at), c.settings, c.name cname FROM ob_messages m JOIN ob_campaigns c ON c.id=m.campaign_id
+       WHERE m.status IN ('queued','approved') AND m.scheduled_at <= ? AND c.status='active' AND c.paused_at IS NULL AND c.deleted_at IS NULL GROUP BY m.workspace, m.mailbox, m.campaign_id ORDER BY m.scheduled_at`,
     )
     .all(now) as any[];
   const used = new Set<string>();
@@ -162,7 +165,7 @@ export async function sendDue(store: Store, now = Date.now()) {
     if (!inWindow(settings.window, now)) continue;
     if (!boxes.has(m.workspace)) boxes.set(m.workspace, mailboxes(store, m.workspace));
     const box = boxes.get(m.workspace)!.find((b) => b.apiId === m.mailbox);
-    if (!box || !box.enabled || !box.connected || box.sentToday >= box.dailyLimit) continue;
+    if (!box || !box.enabled || !box.connected || box.pausedAt || box.sentToday >= box.todayLimit) continue;
     const row = mailboxRow(store, m.workspace, box.apiId, box.email);
     if (row.next_at > now) continue;
     const today =
@@ -228,6 +231,8 @@ async function sendOne(store: Store, m: any, settings: Settings, box: { apiId: s
 
 // ── 3. Watch for replies and bounces ─────────────────────────────────────────
 const BOUNCE_FROM = /mailer-daemon|postmaster|mail delivery (subsystem|system)/i;
+// Still being tried by the mail server: not a bounce yet.
+const DELAYED = /\(delay\)|delayed/i;
 const AUTO_SUBJECT = /out of (the )?office|automatic reply|auto(matic)?[- ]?reply|autoreply|on vacation|away from (the )?office/i;
 const seen = (store: Store, w: string, gmailId: string) =>
   !!store.db.prepare("SELECT 1 FROM ob_events WHERE workspace=? AND type IN ('reply','auto_reply','bounce') AND json_extract(detail,'$.gmailId')=?").get(w, gmailId);
@@ -253,6 +258,7 @@ export async function watch(store: Store, now = Date.now(), force = false) {
         const from = headerOf(meta, "From");
         if (from.toLowerCase().includes(box.email)) continue;
         const subject = headerOf(meta, "Subject");
+        if (BOUNCE_FROM.test(from) && DELAYED.test(subject)) continue;
         const type = BOUNCE_FROM.test(from) ? "bounce" : headerOf(meta, "Auto-Submitted").toLowerCase().startsWith("auto-") || AUTO_SUBJECT.test(subject) ? "auto_reply" : "reply";
         record(store, w, ours, type, { gmailId: m.id, threadId: m.threadId, from, subject, snippet: String(meta?.snippet || "").slice(0, 400), step: ours.step, mailbox: box.email });
       }
@@ -261,13 +267,14 @@ export async function watch(store: Store, now = Date.now(), force = false) {
         if (seen(store, w, m.id)) continue;
         const meta = await metadata(store, w, mailbox, m.id);
         const failed = cleanEmail(headerOf(meta, "X-Failed-Recipients").split(",")[0]);
-        if (!failed) continue;
+        if (!failed || DELAYED.test(headerOf(meta, "Subject"))) continue;
         const ours = store.db
           .prepare("SELECT * FROM ob_messages WHERE workspace=? AND mailbox=? AND to_email=? AND status='sent' ORDER BY sent_at DESC LIMIT 1")
           .get(w, mailbox, failed) as any;
         if (ours) record(store, w, ours, "bounce", { gmailId: m.id, threadId: m.threadId, from: headerOf(meta, "From"), subject: headerOf(meta, "Subject"), snippet: String(meta?.snippet || "").slice(0, 400), step: ours.step, mailbox: box.email });
       }
       store.db.prepare("UPDATE ob_mailboxes SET synced_at=?, error=NULL WHERE workspace=? AND api_id=?").run(now, w, mailbox);
+      pauseIfBouncing(store, w, mailbox, now);
     } catch (error) {
       store.db.prepare("UPDATE ob_mailboxes SET synced_at=?, error=? WHERE workspace=? AND api_id=?").run(now, `Checking for replies failed: ${(error as Error).message.slice(0, 200)}`, w, mailbox);
     }

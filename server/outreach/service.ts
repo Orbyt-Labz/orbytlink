@@ -48,6 +48,13 @@ CREATE INDEX IF NOT EXISTS ob_events_ws ON ob_events(workspace, type, at);
 CREATE INDEX IF NOT EXISTS ob_events_campaign ON ob_events(campaign_id, type);`);
   // When a campaign stopped sending: paused by a person, or (still 'active') because its plan ended.
   if (!(store.db.prepare("PRAGMA table_info(ob_campaigns)").all() as { name: string }[]).some((c) => c.name === "paused_at")) store.db.exec("ALTER TABLE ob_campaigns ADD COLUMN paused_at INTEGER");
+  // Mailbox health (health.ts): paused for bounces, when it was resumed, its bounce limit, and the gradual start.
+  const has = new Set((store.db.prepare("PRAGMA table_info(ob_mailboxes)").all() as { name: string }[]).map((c) => c.name));
+  for (const [name, type] of [["paused_at", "INTEGER"], ["pause_reason", "TEXT"], ["resumed_at", "INTEGER NOT NULL DEFAULT 0"], ["bounce_limit", "REAL NOT NULL DEFAULT 5"], ["gradual", "INTEGER NOT NULL DEFAULT 1"]])
+    if (!has.has(name)) store.db.exec(`ALTER TABLE ob_mailboxes ADD COLUMN ${name} ${type}`);
+  store.db.exec(`CREATE TABLE IF NOT EXISTS ob_domains(domain TEXT PRIMARY KEY, checks TEXT NOT NULL, checked_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ob_events_message ON ob_events(message_id, type);
+CREATE INDEX IF NOT EXISTS ob_messages_mailbox ON ob_messages(workspace, mailbox, status, sent_at);`);
 }
 
 // ── Leads ────────────────────────────────────────────────────────────────────
@@ -438,6 +445,8 @@ export function approve(store: Store, i: Identity, ids: unknown, action: string)
 }
 
 // ── Mailboxes: the workspace's connected Gmail accounts ──────────────────────
+// A mailbox starts with 5 emails a day and gains 2 for each day it has sent, up to its own limit.
+export const START_LIMIT = 5, STEP_LIMIT = 2;
 export function mailboxes(store: Store, w: string) {
   const apis = store.list(w, "apis").filter((r) => r.channel?.provider === "gmail");
   const saved = new Map((store.db.prepare("SELECT * FROM ob_mailboxes WHERE workspace=?").all(w) as any[]).map((r) => [r.api_id, r]));
@@ -445,12 +454,21 @@ export function mailboxes(store: Store, w: string) {
     const s = saved.get(a.id);
     const email = String(a.channel.account || a.name || "").toLowerCase();
     const sentToday = Number((store.db.prepare("SELECT count(*) n FROM ob_messages WHERE workspace=? AND mailbox=? AND status='sent' AND sent_at>?").get(w, a.id, now() - DAY) as any).n);
+    const dailyLimit = s?.daily_limit ?? 30;
+    const gradual = s ? !!s.gradual : true;
+    const daysSent = Number((store.db.prepare("SELECT count(DISTINCT sent_at/86400000) n FROM ob_messages WHERE workspace=? AND mailbox=? AND status='sent' AND sent_at/86400000 < ?").get(w, a.id, Math.floor(now() / DAY)) as any).n);
     return {
       apiId: a.id as string,
       email,
       connected: !a.channel.error,
       enabled: s ? !!s.enabled : true,
-      dailyLimit: s?.daily_limit ?? 30,
+      dailyLimit,
+      gradual,
+      todayLimit: gradual ? Math.min(dailyLimit, START_LIMIT + STEP_LIMIT * daysSent) : dailyLimit,
+      bounceLimit: (s?.bounce_limit ?? 5) as number,
+      pausedAt: (s?.paused_at ?? null) as number | null,
+      pauseReason: (s?.pause_reason ?? "") as string,
+      resumedAt: (s?.resumed_at ?? 0) as number,
       gapSeconds: s?.gap_seconds ?? 180,
       fromName: s?.from_name ?? "",
       signature: s?.signature ?? "",
@@ -466,15 +484,27 @@ export function saveMailbox(store: Store, i: Identity, apiId: string, input: any
     enabled: typeof input.enabled === "boolean" ? input.enabled : m.enabled,
     dailyLimit: input.dailyLimit !== undefined ? Math.max(1, Math.min(2000, Math.round(Number(input.dailyLimit) || 0))) : m.dailyLimit,
     gapSeconds: input.gapSeconds !== undefined ? Math.max(30, Math.min(3600, Math.round(Number(input.gapSeconds) || 0))) : m.gapSeconds,
+    gradual: typeof input.gradual === "boolean" ? input.gradual : m.gradual,
+    bounceLimit: input.bounceLimit !== undefined ? Math.max(1, Math.min(20, Number(input.bounceLimit) || 5)) : m.bounceLimit,
     fromName: typeof input.fromName === "string" ? input.fromName.trim().slice(0, 100) : m.fromName,
     signature: typeof input.signature === "string" ? input.signature.slice(0, 2000) : m.signature,
   };
   store.db
-    .prepare(`INSERT INTO ob_mailboxes(workspace,api_id,email,enabled,daily_limit,gap_seconds,from_name,signature) VALUES(?,?,?,?,?,?,?,?)
+    .prepare(`INSERT INTO ob_mailboxes(workspace,api_id,email,enabled,daily_limit,gap_seconds,from_name,signature,gradual,bounce_limit) VALUES(?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(workspace,api_id) DO UPDATE SET email=excluded.email, enabled=excluded.enabled, daily_limit=excluded.daily_limit, gap_seconds=excluded.gap_seconds,
-      from_name=excluded.from_name, signature=excluded.signature, error=NULL`)
-    .run(i.workspace, apiId, m.email, next.enabled ? 1 : 0, next.dailyLimit, next.gapSeconds, next.fromName, next.signature);
+      from_name=excluded.from_name, signature=excluded.signature, gradual=excluded.gradual, bounce_limit=excluded.bounce_limit, error=NULL`)
+    .run(i.workspace, apiId, m.email, next.enabled ? 1 : 0, next.dailyLimit, next.gapSeconds, next.fromName, next.signature, next.gradual ? 1 : 0, next.bounceLimit);
   store.audit(i.workspace, i.user, "outreach.mailbox-changed", m.email);
+  return mailboxes(store, i.workspace).find((x) => x.apiId === apiId);
+}
+// Send again after a pause for bounces. Only emails sent from now on count towards the next one.
+export function resumeMailbox(store: Store, i: Identity, apiId: string) {
+  const m = mailboxes(store, i.workspace).find((x) => x.apiId === apiId);
+  if (!m) throw fail("No such mailbox.", 404);
+  if (m.pausedAt) {
+    store.db.prepare("UPDATE ob_mailboxes SET paused_at=NULL, pause_reason=NULL, resumed_at=? WHERE workspace=? AND api_id=?").run(now(), i.workspace, apiId);
+    store.audit(i.workspace, i.user, "outreach.mailbox-resumed", m.email);
+  }
   return mailboxes(store, i.workspace).find((x) => x.apiId === apiId);
 }
 // Engine bookkeeping per mailbox (created on first use).

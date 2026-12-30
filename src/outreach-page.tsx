@@ -139,6 +139,9 @@ function CampaignsView({ call, base, notify, setError }: Ctx) {
         </div>
         <button className="primary" onClick={() => setCreating(true)}><Plus size={16} /> New campaign</button>
       </div>
+      {base!.mailboxes.filter((m: Data) => m.pausedAt).map((m: Data) => (
+        <div className="info-row" key={m.apiId}><MailIcon size={16} /> {m.email} is paused: {m.pauseReason} <a href="#mailboxes">See Mailboxes</a></div>
+      ))}
       {!base!.mailboxes.length && (
         <div className="info-row">
           <MailIcon size={16} /> No Gmail account is connected yet. {base!.admin ? <a href="#mailboxes">Connect one in Mailboxes</a> : "Ask a workspace admin to connect one."}
@@ -857,9 +860,72 @@ function Suppression({ call, setError, admin }: { call: Call; setError: (m: stri
 }
 
 // ── Mailboxes ────────────────────────────────────────────────────────────────
+// How each mailbox and domain is doing (server/outreach/health.ts), with the reason and the fix.
+const HEALTH: Record<string, [string, string]> = { good: ["good", "Good"], attention: ["pending", "Needs attention"], risk: ["bad", "At risk"], new: ["", "Too few emails to judge"] };
+const Health = ({ h }: { h?: Data }) => {
+  if (!h) return <span className="muted">Checking…</span>;
+  const [cls, label] = HEALTH[h.status] ?? ["", h.status];
+  return (
+    <>
+      <span className={`status ${cls}`}><i />{label}</span>
+      {h.notes.map((n: Data) => <small key={n.text}>{n.text}{n.fix ? ` ${n.fix}` : ""}</small>)}
+    </>
+  );
+};
+const rate = (r: number, n: number, of: number) => (of ? <>{r}%<small>{n} of {of}</small></> : "–");
+function DomainsPanel({ domains, onCheck, checking }: { domains: Data[]; onCheck: () => void; checking: boolean }) {
+  const check = (d: Data, id: string) => {
+    if (d.managed) return "Google";
+    const c = d.checks.find((x: Data) => x.id === id);
+    return <span className={`status ${!c || c.ok === null ? "" : c.ok ? "good" : "pending"}`} title={c?.found}><i />{!c || c.ok === null ? "Unknown" : c.ok ? "Set up" : "Fix"}</span>;
+  };
+  return (
+    <Section title="Domains" action={<button className="secondary compact" disabled={checking} onClick={onCheck}>{checking ? "Checking…" : "Check again"}</button>}>
+      <div className="table-scroll">
+        <table>
+          <thead><tr><th>Domain</th><th>Health</th><th>SPF</th><th>DKIM</th><th>DMARC</th><th>Bounced, 7 days</th></tr></thead>
+          <tbody>
+            {domains.map((d) => (
+              <tr key={d.domain}>
+                <td><strong>{d.domain}</strong><small>{d.managed ? "Google looks after its records" : `${d.mailboxes} mailbox${d.mailboxes === 1 ? "" : "es"} · checked ${when(d.checkedAt)}`}</small></td>
+                <td className="health-cell"><Health h={d} /></td>
+                <td>{check(d, "spf")}</td>
+                <td>{check(d, "dkim")}</td>
+                <td>{check(d, "dmarc")}</td>
+                <td>{rate(d.bounceRate7, d.bounced7, d.sent7)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  );
+}
 function MailboxesView({ call, base, notify, setError, refresh }: Ctx) {
   const [editing, setEditing] = useState<Data | null>(null);
   const admin = !!base!.admin;
+  const [health, setHealth] = useState<Data | null>(null);
+  const [checking, setChecking] = useState(false);
+  const loadHealth = async (again = false) => {
+    setChecking(again);
+    try {
+      setHealth(await (again ? call("/outreach/health/check", {}) : call("/outreach/health")));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setChecking(false);
+  };
+  // With the mailboxes: they are read again when one is connected, changed or resumed.
+  useEffect(() => void loadHealth(), [base]);
+  const resume = async (m: Data) => {
+    try {
+      await call(`/outreach/mailboxes/${encodeURIComponent(m.apiId)}/resume`, {});
+      notify(`${m.email} is sending again`);
+      refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const connect = async () => {
     try {
       const r = await call("/outreach/mailboxes/connect", {});
@@ -881,26 +947,31 @@ function MailboxesView({ call, base, notify, setError, refresh }: Ctx) {
       <div className="page-heading">
         <div>
           <h1>Mailboxes</h1>
-          <p>The Gmail accounts campaigns send from. Keep new accounts at 20 to 30 emails a day and raise it slowly.</p>
+          <p>The Gmail accounts campaigns send from. New ones start at 5 emails a day and build up; too many bounces pause them.</p>
         </div>
         {admin && <button className="primary" onClick={() => void connect()}><Plus size={16} /> Connect Gmail</button>}
       </div>
       <section className="panel">
         {base!.mailboxes.length ? (
           <div className="table-scroll">
-            <table>
-              <thead><tr><th>Mailbox</th><th>Status</th><th>Sent today</th><th>Spacing</th><th>Sending</th><th /></tr></thead>
+            <table className="mailbox-table">
+              <thead><tr><th>Mailbox</th><th>Health</th><th>Sent today</th><th>Bounced<small>7 days</small></th><th>Replied<small>30 days</small></th><th>Unsubscribed<small>30 days</small></th><th>Sending</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {base!.mailboxes.map((m: Data) => (
+                {base!.mailboxes.map((m: Data) => {
+                  const h = health?.mailboxes.find((x: Data) => x.apiId === m.apiId);
+                  return (
                   <tr key={m.apiId}>
                     <td><strong>{m.email}</strong><small>{m.fromName || "No sender name"}{m.signature ? " · has a signature" : ""}</small></td>
-                    <td>{!m.connected ? <span className="status bad"><i />Reconnect</span> : m.error ? <span className="status pending" title={m.error}><i />{m.error.slice(0, 60)}</span> : <span className="status good"><i />Connected</span>}</td>
-                    <td>{m.sentToday} of {m.dailyLimit}</td>
-                    <td>{Math.round(m.gapSeconds / 60)} min</td>
+                    <td className="health-cell"><Health h={h} /></td>
+                    <td>{m.sentToday} of {m.todayLimit}{m.todayLimit < m.dailyLimit && <small>rising to {m.dailyLimit}</small>}</td>
+                    <td>{h ? rate(h.bounceRate7, h.bounced7, h.sent7) : "–"}</td>
+                    <td>{h ? rate(h.replyRate30, h.replied30, h.people30) : "–"}</td>
+                    <td>{h ? rate(h.unsubscribeRate30, h.unsubscribed30, h.people30) : "–"}</td>
                     <td><Switch on={m.enabled} disabled={!admin} label={`Send from ${m.email}`} onChange={(v) => void save(m, { enabled: v })} /></td>
-                    <td className="row-actions">{admin && <button className="secondary compact" onClick={() => setEditing(m)}>Settings</button>}</td>
+                    <td className="row-actions">{admin && m.pausedAt && <button className="secondary compact" onClick={() => void resume(m)}>Resume</button>}{admin && <button className="secondary compact" onClick={() => setEditing(m)}>Settings</button>}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -908,6 +979,17 @@ function MailboxesView({ call, base, notify, setError, refresh }: Ctx) {
           <Empty icon={MailIcon} title="No Gmail accounts connected">{admin ? "Connect one or more Gmail accounts to send from. Each is one sign-in with Google." : "Ask a workspace admin to connect the Gmail accounts to send from."}</Empty>
         )}
       </section>
+      {!!health?.domains.length && <DomainsPanel domains={health.domains} checking={checking} onCheck={() => void loadHealth(true)} />}
+      {!!health?.weeks.length && (
+        <Section title="By week">
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Week of</th><th>Sent</th><th>Bounced</th><th>Replied</th><th>Unsubscribed</th></tr></thead>
+              <tbody>{health.weeks.map((r: Data) => <tr key={r.week}><td><strong>{r.week}</strong></td><td>{r.sent}</td><td>{rate(r.bounceRate, r.bounced, r.sent)}</td><td>{rate(r.replyRate, r.replied, r.people)}</td><td>{rate(r.unsubscribeRate, r.unsubscribed, r.people)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Section>
+      )}
       {editing && (
         <MailboxSettings
           m={editing}
@@ -923,12 +1005,14 @@ function MailboxesView({ call, base, notify, setError, refresh }: Ctx) {
   );
 }
 function MailboxSettings({ m, onClose, onSave }: { m: Data; onClose: () => void; onSave: (p: Data) => Promise<void> }) {
-  const [v, setV] = useState({ dailyLimit: m.dailyLimit, gapMinutes: Math.round(m.gapSeconds / 60), fromName: m.fromName, signature: m.signature });
+  const [v, setV] = useState({ dailyLimit: m.dailyLimit, gapMinutes: Math.round(m.gapSeconds / 60), fromName: m.fromName, signature: m.signature, gradual: m.gradual as boolean, bounceLimit: m.bounceLimit });
   return (
     <Modal title={m.email} subtitle="How much this mailbox sends, and how its emails are signed." onClose={onClose}>
-      <form className="form-body" onSubmit={(e) => { e.preventDefault(); void onSave({ dailyLimit: v.dailyLimit, gapSeconds: v.gapMinutes * 60, fromName: v.fromName, signature: v.signature }); }}>
+      <form className="form-body" onSubmit={(e) => { e.preventDefault(); void onSave({ dailyLimit: v.dailyLimit, gapSeconds: v.gapMinutes * 60, gradual: v.gradual, bounceLimit: v.bounceLimit, fromName: v.fromName, signature: v.signature }); }}>
         <label className="field"><span>Emails a day</span><input type="number" min={1} max={2000} value={v.dailyLimit} onChange={(e) => setV({ ...v, dailyLimit: Number(e.target.value) })} /><small>Across all campaigns. Gmail allows about 500 a day for personal accounts and 2,000 for Workspace; cold email should stay far below.</small></label>
         <label className="field"><span>Minutes between emails</span><input type="number" min={1} max={60} value={v.gapMinutes} onChange={(e) => setV({ ...v, gapMinutes: Number(e.target.value) })} /><small>Each wait varies a little, so sending looks natural.</small></label>
+        <label className="field"><span>Start slowly</span><Switch on={v.gradual} label="Start slowly" onChange={(gradual) => setV({ ...v, gradual })} /><small>Begin at 5 emails a day and add 2 each day it sends, up to the limit above. Turn it off only if this account already sends this much.</small></label>
+        <label className="field"><span>Pause when this many emails bounce (%)</span><input type="number" min={1} max={20} step={0.5} value={v.bounceLimit} onChange={(e) => setV({ ...v, bounceLimit: Number(e.target.value) })} /><small>Over the last 7 days, once it has sent 20 emails.</small></label>
         <label className="field"><span>Sender name</span><input value={v.fromName} onChange={(e) => setV({ ...v, fromName: e.target.value })} placeholder="e.g. Prabal from Acme" /></label>
         <label className="field"><span>Signature</span><textarea rows={4} value={v.signature} onChange={(e) => setV({ ...v, signature: e.target.value })} placeholder={"Prabal\nAcme · acme.com"} /></label>
         <div className="form-footer"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary">Save</button></div>

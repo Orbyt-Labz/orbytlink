@@ -28,12 +28,13 @@ import {
   messages,
   overview,
   saveCampaign,
-  saveMailbox,
+  resumeMailbox, saveMailbox,
   setStatus,
   suppress,
   suppressions,
   unsuppress,
 } from "./service.js";
+import { health } from "./health.js";
 import { openByToken, tick, unsubscribeByToken } from "./engine.js";
 
 const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
@@ -91,6 +92,10 @@ export function configureOutreachRoutes(app: Express, store: Store, permit: (p: 
   );
   // Mailboxes: everyone sees them; admins connect them and set their limits.
   app.put("/api/outreach/mailboxes/:api", permit("configure"), route((req, res) => saveMailbox(store, me(res), String(req.params.api), req.body ?? {})));
+  app.post("/api/outreach/mailboxes/:api/resume", permit("configure"), route((req, res) => resumeMailbox(store, me(res), String(req.params.api))));
+  app.get("/api/outreach/health", permit("read"), route((_req, res) => health(store, w(res))));
+  // Look the domains' records up again, after they were changed.
+  app.post("/api/outreach/health/check", permit("read"), route((_req, res) => health(store, w(res), true)));
   app.post(
     "/api/outreach/mailboxes/connect",
     permit("configure"),

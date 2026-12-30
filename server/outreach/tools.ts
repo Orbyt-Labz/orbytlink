@@ -33,6 +33,7 @@ import {
   unsuppress,
 } from "./service.js";
 import { tick } from "./engine.js";
+import { health } from "./health.js";
 
 export const OUTREACH_TOOL = "orbytlink__outreach";
 
@@ -61,6 +62,7 @@ const ACTIONS = [
   "review_emails",
   "inbox",
   "mailboxes",
+  "health",
   "update_mailbox",
   "connect_mailbox",
   "send_now",
@@ -80,7 +82,8 @@ const DESCRIPTION = `Cold email outreach from the workspace's Gmail mailboxes (O
   settings: {mailboxes: [mailbox apiId], dailyLimit, window: {start: "09:00", end: "17:00", days: [1,2,3,4,5] (0=Sunday), tz: IANA zone like "Asia/Kolkata"}, review: true (each email waits for approval before sending), trackOpens, unsubscribe, brief, model}.
 - Emails: list_emails {campaign?, status?: draft (waiting for review) | queued | sent | failed | skipped}; edit_email {id, subject?, body?}; review_emails {ids, decision: approve | skip} (skip takes that lead out of the campaign).
 - inbox {type?: replies (default) | bounce | unsubscribe | all}.
-- mailboxes; update_mailbox {mailbox, enabled?, dailyLimit?, gapSeconds?, fromName?, signature?} (admins); connect_mailbox (admins): returns a link the user opens to connect Gmail; you can't connect it yourself.
+- mailboxes; update_mailbox {mailbox, enabled?, dailyLimit?, gapSeconds?, gradual?, bounceLimit?, fromName?, signature?} (admins); connect_mailbox (admins): returns a link the user opens to connect Gmail; you can't connect it yourself.
+- health: for each mailbox and domain, a status (good, attention, risk, or new: too few emails to judge) with the reasons and fixes, bounce, reply and unsubscribe rates, and the domain's SPF, DKIM and DMARC. Check it before start_campaign. A new mailbox starts at 5 emails a day and rises by 2 each day it sends, up to dailyLimit (gradual: false turns that off). A mailbox pauses itself when bounceLimit percent (5 unless changed) of its last 7 days' emails bounce; only a person can resume it, in Outreach → Mailboxes.
 - send_now: write and send what is due now instead of waiting for the next pass (it runs every 30 seconds anyway).
 Sending is real email to real people: before start_campaign, show the user the steps, settings and how many leads are enrolled, and start only when they say so. Ask before delete_campaign, delete_leads and delete_list. Campaigns run on OrbytLink's server on their own once started; the user can watch them at the link returned.`;
 
@@ -127,6 +130,8 @@ export function outreachTools(identity: Identity) {
           enabled: { type: "boolean" },
           dailyLimit: { type: "integer" },
           gapSeconds: { type: "integer" },
+          gradual: { type: "boolean", description: "Start a new mailbox slowly (on unless changed)" },
+          bounceLimit: { type: "number", description: "Percent of bounces that pauses the mailbox, 1-20" },
           fromName: { type: "string" },
           signature: { type: "string" },
         },
@@ -202,6 +207,8 @@ export async function callOutreachTool(store: Store, identity: Identity, name: s
         return json(inbox(store, w, { type: args.type === "replies" ? undefined : args.type, offset: args.offset }));
       case "mailboxes":
         return json({ mailboxes: mailboxes(store, w) });
+      case "health":
+        return json(await health(store, w));
       case "update_mailbox":
         return json(saveMailbox(store, identity, String(args.mailbox ?? ""), args));
       case "connect_mailbox": {
