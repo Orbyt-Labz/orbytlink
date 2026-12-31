@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pricing · OrbytLink</title>
-<meta name="description" content="OrbytLink is free in early access. AI model usage is paid from prepaid credit at provider cost, with no markup.">
+<meta name="description" content="Pay as you go with no monthly fee, or choose Core at $110 a month per workspace, with campaigns, scheduled tracking and scheduled workflows.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Pricing · OrbytLink">
-<meta property="og:description" content="OrbytLink is free in early access. AI model usage is paid from prepaid credit at provider cost, with no markup.">
+<meta property="og:description" content="Pay as you go with no monthly fee, or choose Core at $110 a month per workspace, with campaigns, scheduled tracking and scheduled workflows.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orbytlink.com/pricing">
 <meta property="og:image" content="https://orbytlink.com/og-image.png?v=2">
@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="OrbytLink: the self optimizing workspace for AI agents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pricing · OrbytLink">
-<meta name="twitter:description" content="OrbytLink is free in early access. AI model usage is paid from prepaid credit at provider cost, with no markup.">
+<meta name="twitter:description" content="Pay as you go with no monthly fee, or choose Core at $110 a month per workspace, with campaigns, scheduled tracking and scheduled workflows.">
 <meta name="twitter:image" content="https://orbytlink.com/og-image.png?v=2">
 <link rel="canonical" href="https://orbytlink.com/pricing">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cg transform='translate(4 4) scale(0.857)' stroke='%23000' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpolygon points='14,14 14,1 23.19,4.81' fill='%23fff'/%3E%3Cpolygon points='14,14 23.19,4.81 27,14 23.19,23.19 14,27 4.81,23.19 1,14 4.81,4.81 14,1' fill='%23EDF2F5' fill-opacity='.72'/%3E%3C/g%3E%3C/svg%3E">
@@ -65,7 +65,8 @@ h1 { margin: 20px 0 0; font-size: 48px; line-height: 56px; letter-spacing: -1.08
 .toc a { color: var(--muted); padding: 4px 0; transition: color 300ms ease-out; }
 .toc a:hover { color: var(--text); }
 .body { max-width: 704px; }
-.body .intro { margin: 0; font-size: 18px; line-height: 28px; color: var(--text-2); }
+.intro { max-width: 704px; margin: 24px 0 0; font-size: 18px; line-height: 28px; color: var(--text-2); }
+.body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .body h2 { margin: 48px 0 0; padding-top: 32px; border-top: 1px solid var(--border); font-size: 24px; line-height: 32px; letter-spacing: -0.3px; font-weight: 500; }
 .body h3 { margin: 24px 0 0; font-size: 16px; line-height: 24px; font-weight: 500; }
 .body p, .body li { color: var(--text-2); }
@@ -92,15 +93,29 @@ th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--bo
 th { font-weight: 500; color: var(--text); background: var(--raised); }
 td { color: var(--text-2); }
 tbody tr:last-child td { border-bottom: 0; }
-.price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+.price-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 752px; }
 .price-card, .contact-card { padding: 20px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--border); }
-.price-card h3 { margin: 0; font-size: 14px; color: var(--muted); }
+.price-card { display: flex; flex-direction: column; padding: 24px; }
+.price-card.main { background: var(--bg); box-shadow: inset 0 0 0 2px var(--text); }
+.price-card h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--muted); }
+.price-card.main h3 { color: var(--text); }
 .price-card .price { margin-top: 4px; font-size: 24px; line-height: 32px; font-weight: 500; color: var(--text); letter-spacing: -0.3px; }
-.price-card p { font-size: 14px; line-height: 22px; }
+.price-card small { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: -0.1px; color: var(--text-2); }
+.price-card ul { margin: 20px 0 24px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 22px; color: var(--text-2); }
+.price-card li { position: relative; padding-left: 18px; }
+.price-card li::before { content: ""; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 2px; background: var(--tert); }
+.price-card.main li::before { background: var(--text); }
+.price-card .limit { color: var(--muted); }
+.price-card .limit::before { top: 10px; height: 2px; }
+.price-card .btn { margin-top: auto; justify-content: center; }
+.btn.alt { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.btn.alt:hover { background: var(--hover); }
 .contact-card { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .contact-card .label { font-size: 14px; color: var(--muted); }
 .contact-card .big { font-size: 18px; line-height: 28px; color: var(--text); }
-@media (max-width: 640px) { .price-grid, .contact-card { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .price-grid, .price-grid.two { grid-template-columns: 1fr; max-width: none; } }
+@media (max-width: 640px) { .contact-card { grid-template-columns: 1fr; } }
 @media (max-width: 767px) {
   :root { --gw: calc(100% - 24px); --gp: 16px; }
   .doc { padding: 56px 0 80px; }
@@ -123,17 +138,27 @@ tbody tr:last-child td { border-bottom: 0; }
   <div class="wrap">
     <div class="crumbs"><a href="/">Home</a> / Pricing</div>
     <h1>Pricing</h1>
-    <div class="meta">Last updated 29 December 2026</div>
+    <div class="meta">Last updated 31 December 2026</div>
+    <p class="intro"><!-- plan:intro -->Pay as you go with no monthly fee, choose Core for campaigns and schedules, or have us set it up and look after it for you.<!-- /plan --></p>
+    <section id="plans" aria-label="Plans">
+      <!-- plan:cards -->
+      <div class="price-grid">
+        <div class="price-card"><h3>Pay as you go</h3><div class="price">No monthly fee</div><ul><li>Connect your apps and run workflows by hand</li><li>Pay for data and AI models from prepaid credit, at the current prices</li><li class="limit">Campaigns, scheduled tracking and scheduled workflows need Core</li></ul><a class="btn alt" href="/#access">Get started</a></div>
+        <div class="price-card main"><h3>Core</h3><div class="price">$110 <small>a month per workspace</small></div><ul><li>$15 of credit every month, for data and AI models</li><li>Email campaigns from your own Gmail</li><li>Scheduled SEO and AI search tracking</li><li>Scheduled workflows</li><li>Connected apps, skills and docs</li></ul><a class="btn " href="/#access">Get started</a></div>
+        <div class="price-card"><h3>Managed</h3><div class="price">Contact sales</div><ul><li>We set up your customer-finding and campaign workflows, and look after them for you</li><li>Everything in Core</li></ul><a class="btn alt" href="/contact">Contact sales</a></div>
+      </div>
+      <!-- /plan -->
+    </section>
     <div class="layout">
-      <nav class="toc" aria-label="On this page"><a href="#plans">What it costs</a><a href="#credit">Prepaid credit</a><a href="#usage">How usage is charged</a><a href="#refunds">Refunds</a><a href="#payments">Payments</a><a href="#contact">Questions</a></nav>
+      <nav class="toc" aria-label="On this page"><a href="#plans">Plans</a><a href="#core">How Core works</a><a href="#credit">Prepaid credit</a><a href="#usage">How AI usage is charged</a><a href="#refunds">Refunds</a><a href="#payments">Payments</a><a href="#contact">Questions</a></nav>
       <article class="body">
-        <p class="intro">OrbytLink is free to use while it is in early access. You pay only for the AI models your agents and workflows run through OrbytLink, from prepaid credit. There are no subscriptions and nothing renews automatically.</p>
-
-        <h2 id="plans">What it costs</h2>
-        <div class="price-grid">
-          <div class="price-card"><h3>Gateway</h3><div class="price">Free</div><p>Connect apps, use skills and workflows, and reach everything through one <strong>/mcp</strong> endpoint. Free during early access.</p></div>
-          <div class="price-card"><h3>AI models</h3><div class="price">Pay as you go</div><p>Models from the AI models catalog are billed per use from prepaid credit, at the provider's list price. We add no markup.</p></div>
-        </div>
+        <h2 id="core">How Core works</h2>
+        <ul>
+          <li><strong>Renews monthly.</strong> Core is charged each month until you cancel. The price is for the whole workspace.</li>
+          <li><strong>Can be cancelled.</strong> Access lasts until the end of the month you've paid for.</li>
+          <li><strong>Included credit resets each month.</strong> What's left of the $15 doesn't carry over. Credit you buy doesn't expire while your account is open.</li>
+          <li><strong>Paid in US dollars.</strong> The 8% credit fee isn't added to Core. Any tax is shown at checkout.</li>
+        </ul>
 
         <h2 id="credit">Prepaid credit</h2>
         <p>Credit is bought in fixed amounts from <strong>Settings → AI credit → Add credit</strong> in the app. Credit is held in US dollars. An 8% fee is added at checkout for payment and transaction costs, and the full credit amount reaches your balance.</p>
@@ -148,15 +173,15 @@ tbody tr:last-child td { border-bottom: 0; }
             </tbody>
           </table>
         </div>
-        <p>Customers in India pay in rupees; everyone else pays in US dollars. The exact price, including any tax, is always shown before you pay, and that is the price you are charged.</p>
+        <p>For credit, customers in India pay in rupees; everyone else pays in US dollars. The exact price, including any tax, is always shown before you pay, and that is the price you are charged.</p>
 
-        <h2 id="usage">How usage is charged</h2>
+        <h2 id="usage">How AI usage is charged</h2>
         <ul>
-          <li><strong>Per token.</strong> Each model call is charged for the tokens it actually uses, at the price listed for that model in the catalog.</li>
+          <li><strong>Per token.</strong> Each model call is charged for the tokens it actually uses, at the price listed for that model in the catalog. That is the provider's list price. We add no markup.</li>
           <li><strong>Failed calls are free.</strong> If a model call fails, nothing is charged.</li>
           <li><strong>Spending limits.</strong> Workspace admins can set a monthly limit or turn AI models off.</li>
           <li><strong>Usage log.</strong> Every charge is listed in the app with its model, tokens and cost.</li>
-          <li><strong>No expiry.</strong> Credit doesn't expire while your account is open.</li>
+          <li><strong>No expiry.</strong> Credit you buy doesn't expire while your account is open.</li>
         </ul>
 
         <h2 id="refunds">Refunds</h2>

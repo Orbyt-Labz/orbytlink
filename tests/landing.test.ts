@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "node-html-parser";
 import { expect, it } from "vitest";
+import { activePlans } from "../server/plans";
 import { catalog } from "../src/catalog";
 
 // The public site as it is served, without JavaScript.
@@ -45,4 +46,16 @@ it("the menu's Pricing link scrolls on the home page and opens the pricing page 
   expect(links("index.html")).toEqual(["#pricing", "#pricing"]);
   expect(parse(read("index.html")).querySelector("section#pricing")).toBeTruthy();
   for (const f of ["tools.html", "models.html", "find-customers.html"]) expect(links(f), f).toEqual(["/pricing", "/pricing"]);
+});
+
+it("the home and pricing pages sell what the app sells, and give no price for Managed", () => {
+  const [core] = activePlans();
+  for (const f of ["index.html", "pricing.html"]) {
+    const page = parse(read(f)), cards = page.querySelectorAll(".price-card"), named = (n: string) => cards.find((c) => c.querySelector("h3")!.text === n)!;
+    expect(read(f).match(/early.access|no subscriptions?|no seats|no plans|seats or plans|nothing renews|never expires/i)?.[0], f).toBeUndefined();
+    expect(named("Core").text).toContain(`$${core.priceUsd} a month per workspace`);
+    expect(named("Core").text).toContain(`$${core.includedCreditUsd} of credit every month`);
+    expect(named("Managed").text).not.toMatch(/[$₹\d]/);
+    expect(named("Managed").querySelector("a")!.getAttribute("href")).toBe("/contact");
+  }
 });

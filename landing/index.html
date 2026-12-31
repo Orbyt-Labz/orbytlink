@@ -590,15 +590,18 @@ section { position: relative; }
     <div class="wrap">
       <div class="blk-head center rv">
         <span class="caption-3">Pricing</span>
-        <h2 class="heading-2" style="margin-top:16px">Pay for what you use.<br>Nothing else.</h2>
-        <p class="lead-lg">No seats and no plans to outgrow. You pay for the AI your work actually uses.</p>
+        <!-- plan:home-head --><h2 class="heading-2" style="margin-top:16px">Pay as you go,<br>or go with Core.</h2>
+        <p class="lead-lg">Start with no monthly fee. Move to Core when you want campaigns and schedules.</p><!-- /plan -->
       </div>
+      <!-- plan:home-cards -->
       <div class="blk-body price">
-        <div class="price-card rv" style="--d:0ms"><span class="caption-3">Workspace</span><span class="amt">No seats</span><p class="body-6">Connected apps, the gateway link, skills, workflows and your whole team in one place.</p></div>
-        <div class="price-card hl rv" style="--d:100ms"><span class="caption-3">AI models</span><span class="amt">Pay per use</span><p class="body-6">Billed per token from prepaid credit, only for the tokens each call uses. Failed calls are free.</p><div class="meter-usage" id="usage" aria-hidden="true"></div></div>
-        <div class="price-card rv" style="--d:200ms"><span class="caption-3">Workflow steps</span><span class="amt">No tokens</span><p class="body-6">Fixed steps call your apps directly, without a model. Only the steps that need judgment use AI.</p></div>
+        <div class="price-card rv" style="--d:0ms"><h3 class="caption-3">Pay as you go</h3><span class="amt">No monthly fee</span><ul class="ticks"><li>Connect your apps and run workflows by hand</li><li>Pay for data and AI models from prepaid credit, at the current prices</li><li class="limit">Campaigns, scheduled tracking and scheduled workflows need Core</li></ul><a class="btn btn-secondary" href="#access">Get started</a></div>
+        <div class="price-card hl rv" style="--d:100ms"><h3 class="caption-3">Core</h3><span class="amt">$110 <small>a month per workspace</small></span><ul class="ticks"><li>$15 of credit every month, for data and AI models</li><li>Email campaigns from your own Gmail</li><li>Scheduled SEO and AI search tracking</li><li>Scheduled workflows</li><li>Connected apps, skills and docs</li></ul><a class="btn btn-primary" href="#access">Get started</a></div>
+        <div class="price-card rv" style="--d:200ms"><h3 class="caption-3">Managed</h3><span class="amt">Contact sales</span><ul class="ticks"><li>We set up your customer-finding and campaign workflows, and look after them for you</li><li>Everything in Core</li></ul><a class="btn btn-secondary" href="/contact">Contact sales</a></div>
       </div>
-      <p class="price-foot rv"><span>Monthly spending limits</span><i aria-hidden="true"></i><span>Every charge in the usage log</span><i aria-hidden="true"></i><span>Credit never expires</span><i aria-hidden="true"></i><a href="/pricing">Full pricing <svg width="14" height="14" viewBox="0 0 16 16"><use href="#i-arrow"/></svg></a></p>
+      <!-- /plan -->
+      <div class="price-notes rv"><p>Core renews monthly and you can cancel it. Access lasts until the end of the month you've paid for.</p><p>Included credit resets each month. Credit you buy doesn't expire while your account is open.</p></div>
+      <p class="price-foot rv"><span>Monthly spending limits</span><i aria-hidden="true"></i><span>Every charge in the usage log</span><i aria-hidden="true"></i><a href="/pricing">Full pricing <svg width="14" height="14" viewBox="0 0 16 16"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -612,7 +615,7 @@ section { position: relative; }
         <details><summary>Does my agent get my API keys?</summary><p class="body-3">No. Keys are encrypted on our server and attached only when OrbytLink makes a call for you.</p></details>
         <details><summary>Can I review a workflow before it runs?</summary><p class="body-3">Yes. New workflows start turned off. An admin reads the steps, edits them if needed and turns the workflow on for the team.</p></details>
         <details><summary>Can my team share what the agent learns?</summary><p class="body-3">Yes. Everyone in a workspace shares its connected apps, workflows and skills. Admins manage tools and workflows, members use them, and anyone can keep a workflow private while they work on it.</p></details>
-        <details><summary>What does it cost?</summary><p class="body-3">There are no seats or plans. AI models are paid per use from prepaid credit, and admins can set a monthly limit. See <a href="/pricing" style="color:var(--accent)">pricing</a>.</p></details>
+        <details><summary>What does it cost?</summary><p class="body-3"><!-- plan:home-faq -->You can pay as you go with no monthly fee, and pay for data and AI models from prepaid credit. Core is $110 a month per workspace, with $15 of credit every month, email campaigns, scheduled tracking and scheduled workflows. If you'd like us to set up and look after your workflows, <a href="/contact" style="color:var(--accent)">contact sales</a>. See <a href="/pricing" style="color:var(--accent)">pricing</a>.<!-- /plan --></p></details>
         <details><summary>What happens to my data?</summary><p class="body-3">OrbytLink keeps a short, size limited memory of recent calls so it can build workflows from them. Secrets are redacted first and the memory expires on its own.</p></details>
       </div>
     </div>
@@ -977,16 +980,6 @@ section { position: relative; }
       }());
       return function () { timers.forEach(clearTimeout); };
     });
-  }());
-
-  /* Pricing: a quiet usage meter, each bar one model call. */
-  (function usage() {
-    var box = document.getElementById("usage");
-    if (!box) return;
-    var H = [38, 62, 24, 80, 46, 30, 70, 52, 18, 58, 40, 66, 28, 74, 44, 34, 60, 22, 50, 70, 36, 56, 26, 64];
-    box.innerHTML = H.map(function (h, k) { return '<i style="--h:' + h + '%;transition-delay:' + k * 40 + 'ms"></i>'; }).join("");
-    if (reduce) { box.classList.add("in"); return; }
-    whileVisible(box, function () { box.classList.add("in"); });
   }());
 
   /* Catalog: numbers count up once; the logo wall lights a few apps at a time. */
