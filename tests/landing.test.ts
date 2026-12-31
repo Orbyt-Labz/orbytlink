@@ -39,3 +39,10 @@ it.each([["skills", ".item-title"], ["tools", ".tool-name"], ["models", ".model-
   expect(words).toBeLessThanOrEqual(150);
   if (view === "tools") for (const c of catalog) expect(page.querySelector("#catalog-results")!.text).toContain(c.description);
 });
+
+it("the menu's Pricing link scrolls on the home page and opens the pricing page everywhere else", () => {
+  const links = (f: string) => parse(read(f)).querySelectorAll(".nav a, .mobile-nav a").filter((a) => a.text === "Pricing").map((a) => a.getAttribute("href"));
+  expect(links("index.html")).toEqual(["#pricing", "#pricing"]);
+  expect(parse(read("index.html")).querySelector("section#pricing")).toBeTruthy();
+  for (const f of ["tools.html", "models.html", "find-customers.html"]) expect(links(f), f).toEqual(["/pricing", "/pricing"]);
+});

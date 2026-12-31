@@ -64,11 +64,13 @@ const menu = [
 const chevron = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export function menus(page) {
   const current = (href) => (href === page ? ' aria-current="page"' : "");
+  // The home page has its own pricing section, so its menu scrolls there instead of leaving the page.
+  const to = (href) => (page === "/" && href === "/pricing" ? "#pricing" : href);
   const desktop = menu.map((m) => m.href
-    ? `      <a href="${m.href}"${current(m.href)}>${m.name}</a>`
+    ? `      <a href="${to(m.href)}"${current(m.href)}>${m.name}</a>`
     : `      <details${m.links.some(([h]) => h === page) ? ' class="current"' : ""}><summary>${m.name}${chevron}</summary><div class="menu-panel">${m.links.map(([h, n, about]) => `<a href="${h}"${current(h)}><b>${n}</b><span>${about}</span></a>`).join("")}</div></details>`).join("\n");
   const phone = menu.map((m) => m.href
-    ? `  <a href="${m.href}"${current(m.href)}>${m.name}</a>`
+    ? `  <a href="${to(m.href)}"${current(m.href)}>${m.name}</a>`
     : `  <div class="group"><h2>${m.name}</h2>${m.links.map(([h, n]) => `<a href="${h}"${current(h)}>${n}</a>`).join("")}</div>`).join("\n");
   return { desktop: `<nav class="nav" aria-label="Main">\n${desktop}\n    </nav>`, phone: `<nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">\n${phone}\n  <a href="https://app.orbytlink.com/">Log in</a>\n</nav>` };
 }
